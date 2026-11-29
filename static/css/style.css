@@ -29,12 +29,21 @@
   columns: 2;
 }
 
+/* The box and its text stay on one line, and a long text wraps next to the box. */
 .choice-list label {
   font-weight: normal;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
 }
 
 .choice-list input {
-  margin-right: 6px;
+  margin-top: 4px;
+}
+
+/* One option is never cut in half between the two columns. */
+.choice-list div div {
+  break-inside: avoid;
 }
 
 .measurement input {
@@ -57,4 +66,29 @@
 
 .big-map {
   height: 560px;
+}
+
+/* ---------- Phone screens (issue #35) ---------- */
+
+/* On the craft type form the table can scroll sideways, so the inputs
+   keep a usable width instead of getting squeezed. */
+.field-table input[type="text"],
+.field-table select,
+.field-table textarea {
+  min-width: 120px;
+}
+
+@media (max-width: 576px) {
+  /* On a phone one column of checkboxes is easier to tap. */
+  .choice-list div {
+    columns: 1;
+  }
+
+  .map-box {
+    height: 300px;
+  }
+
+  .big-map {
+    height: 420px;
+  }
 }
