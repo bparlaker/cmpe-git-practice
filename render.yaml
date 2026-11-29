@@ -14,6 +14,14 @@ services:
     # I call it with bash, so it works even if the file is not marked as executable.
     buildCommand: "bash build.sh"
     startCommand: "gunicorn localart.wsgi:application"
+    # A change only in the documentation does not need a new deploy. On the
+    # free plan a new deploy also deletes the uploaded photos, so I skip it.
+    buildFilter:
+      ignoredPaths:
+        - "docs/**"
+        - "reports/**"
+        - "README.md"
+        - "AI_USAGE.md"
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.7"
