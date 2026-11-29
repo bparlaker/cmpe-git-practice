@@ -1,0 +1,27 @@
+# My first GitHub Actions workflow. It runs all my Django tests every time I
+# push to a branch or open a pull request, so I see a red X on GitHub when
+# something is broken before I merge it into main.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      # Get my code from the repository.
+      - uses: actions/checkout@v4
+
+      # The same Python version as on Render (see render.yaml).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the packages
+        run: pip install -r requirements.txt
+
+      # The tests use SQLite, so I do not need a database server here.
+      - name: Run the tests
+        run: python manage.py test
