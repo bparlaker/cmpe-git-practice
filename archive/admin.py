@@ -5,6 +5,7 @@ from .models import (
     AttributeValue,
     Category,
     Color,
+    Comment,
     CraftEntry,
     CraftType,
     EntryImage,
@@ -64,3 +65,10 @@ class ReportAdmin(admin.ModelAdmin):
     @admin.action(description="Mark selected reports as resolved")
     def mark_resolved(self, request, queryset):
         queryset.update(status=Report.RESOLVED, admin_action="dismiss")
+
+
+# The admin can also find and delete comments here.
+@admin.register(Comment)
+class CommentAdmin(admin.ModelAdmin):
+    list_display = ["entry", "author", "created_at"]
+    search_fields = ["text", "author__username", "entry__title"]
