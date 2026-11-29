@@ -36,6 +36,10 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    # Django REST framework for my small API, and drf-spectacular to make the
+    # OpenAPI description and the Swagger UI page from my API code.
+    "rest_framework",
+    "drf_spectacular",
     # My own app, everything about craft entries lives here.
     "archive",
 ]
@@ -128,3 +132,34 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "home"
+
+
+# ---------- API (Django REST framework) ----------
+
+REST_FRAMEWORK = {
+    # Everyone can read. Writing (for example a comment) needs a login.
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticatedOrReadOnly"],
+    # Session = logged in on the website. Basic = username and password in
+    # the request, so I can try the API with cURL.
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.SessionAuthentication",
+        "rest_framework.authentication.BasicAuthentication",
+    ],
+    # Lists come in pages of 20, so a big list does not slow down the server.
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 20,
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+}
+
+# The title and text at the top of the Swagger page.
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Local Art Archive API",
+    "DESCRIPTION": (
+        "Read the craft entries, craft types, categories and tags of the archive. "
+        "Logged-in users can also write comments."
+    ),
+    "VERSION": "0.2.0",
+    # I fix the Swagger UI version, so the page does not change by itself.
+    "SWAGGER_UI_DIST": "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0",
+    "SWAGGER_UI_FAVICON_HREF": "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/favicon-32x32.png",
+}
