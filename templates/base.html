@@ -56,6 +56,11 @@
     {% block content %}{% endblock %}
   </main>
 
+  {# A small footer with the links for developers. #}
+  <footer class="container small text-muted border-top py-3 mb-3">
+    Local Art Archive · <a href="{% url 'api-docs' %}">API documentation</a> · <a href="{% url 'export_json' %}">Export as JSON</a>
+  </footer>
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   {% block scripts %}{% endblock %}
 </body>

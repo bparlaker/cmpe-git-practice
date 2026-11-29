@@ -470,3 +470,63 @@ class FinalReleaseTests(KilimTestData):
         self.assertEqual(self.client.get(reverse("logout")).status_code, 405)
         self.client.post(reverse("logout"))
         self.assertEqual(self.client.get(reverse("choose_craft_type")).status_code, 302)
+
+
+class ApiTests(KilimTestData):
+    """The REST API and its documentation (Swagger)."""
+
+    def test_entry_list_and_detail(self):
+        entry = self.add_kilim()
+        self.client.logout()
+        data = self.client.get("/api/entries/").json()
+        self.assertEqual(data["count"], 1)
+        first = data["results"][0]
+        self.assertEqual(first["title"], entry.title)
+        self.assertEqual(first["craft_type"], "Kilim")
+        # The width was given as 1.2 m and comes back in the base unit.
+        self.assertEqual(first["attributes"]["Width"], {"value": 120.0, "unit": "cm"})
+
+        detail = self.client.get(f"/api/entries/{entry.id}/").json()
+        self.assertEqual(detail["tags"], ["dowry", "kayseri"])
+
+    def test_filter_entries(self):
+        self.add_kilim()
+        self.assertEqual(self.client.get("/api/entries/", {"tag": "kayseri"}).json()["count"], 1)
+        self.assertEqual(self.client.get("/api/entries/", {"color": "green"}).json()["count"], 0)
+        self.assertEqual(self.client.get("/api/entries/", {"q": "dowry"}).json()["count"], 1)
+
+    def test_hidden_entry_is_not_in_the_api(self):
+        entry = self.add_kilim()
+        entry.is_hidden = True
+        entry.save()
+        self.assertEqual(self.client.get("/api/entries/").json()["count"], 0)
+        self.assertEqual(self.client.get(f"/api/entries/{entry.id}/").status_code, 404)
+
+    def test_craft_type_has_its_fields(self):
+        data = self.client.get(f"/api/craft-types/{self.kilim.id}/").json()
+        names = [a["name"] for a in data["attributes"]]
+        self.assertIn("Weaving technique", names)
+        self.assertEqual(data["category"], "Textile Arts > Flat-woven Rugs")
+
+    def test_comment_needs_login(self):
+        entry = self.add_kilim()
+        self.client.logout()
+        url = f"/api/entries/{entry.id}/comments/"
+        self.assertEqual(self.client.post(url, {"text": "nice"}).status_code, 403)
+        self.client.force_login(self.user)
+        response = self.client.post(url, {"text": "My aunt has the same one."})
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["author"], "berker")
+        self.assertEqual(len(self.client.get(url).json()["results"]), 1)
+
+    def test_api_cannot_change_entries(self):
+        # The API only reads entries. Adding and editing is done on the website.
+        entry = self.add_kilim()
+        response = self.client.delete(f"/api/entries/{entry.id}/")
+        self.assertEqual(response.status_code, 405)
+
+    def test_swagger_page_and_schema(self):
+        self.assertEqual(self.client.get("/api/docs/").status_code, 200)
+        schema = self.client.get("/api/schema/")
+        self.assertEqual(schema.status_code, 200)
+        self.assertIn(b"/api/entries/{id}/comments/", schema.content)
