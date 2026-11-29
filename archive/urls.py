@@ -16,6 +16,9 @@ urlpatterns = [
     path("entries/<int:pk>/delete/", views.delete_entry, name="delete_entry"),
     path("entries/<int:pk>/json/", views.entry_json, name="entry_json"),
     path("export.json", views.export_json, name="export_json"),
+    # Comments
+    path("entries/<int:pk>/comments/", views.add_comment, name="add_comment"),
+    path("comments/<int:pk>/delete/", views.delete_comment, name="delete_comment"),
     # Browsing and the map
     path("browse/", views.browse, name="browse"),
     path("map/", views.map_view, name="map"),
