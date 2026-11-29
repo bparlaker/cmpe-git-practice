@@ -86,7 +86,7 @@ The full SRS with all functional and non-functional requirements and their MoSCo
 | NFR-3 | Passwords hashed | Completed (Django's default password hasher, no own test) | Django auth | - | [/signup/](https://local-art-archive.onrender.com/signup/) |
 | NFR-4 | Images JPG or PNG, max 5 MB | Completed (the size limit has no own test) | [EntryForm.clean_images](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/forms.py) | `test_wrong_image_type_is_refused` | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
 | NFR-5 | Runs with Docker by following the README | Partial: files are ready, not yet tried on a clean machine | [docker-compose.yml](https://github.com/bparlaker/cmpe-git-practice/blob/main/docker-compose.yml) | - | - |
-| NFR-6 | 95% of page loads under 3 seconds | Not started (not measured yet) | - | - | - |
+| NFR-6 | 95% of page loads under 3 seconds | Completed for a warm server (see 6.2); the first page after the free server sleeps takes about a minute | - | measured in the browser, 29.11 | [/](https://local-art-archive.onrender.com/) |
 | NFR-7 | Automated tests for core features | Completed (44 tests, GitHub Actions) | [tests.yml](https://github.com/bparlaker/cmpe-git-practice/blob/main/.github/workflows/tests.yml) | [tests.py](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py) | - |
 | NFR-8 | Structured data, JSON export | Completed | [CraftEntry.to_dict](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/models.py) | `test_json_export` | [/export.json](https://local-art-archive.onrender.com/export.json) |
 
@@ -191,7 +191,7 @@ Without a login the answer is `403 Forbidden`. On a hidden entry it is `404 Not 
 - **What:** every user story of the prototype and the MVP, the units, the similar name check, reports, comments, hidden entries and the API. 44 tests in [archive/tests.py](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py).
 - **How to run:** `python manage.py test -v 2`
 - **When:** GitHub Actions runs them on every push and pull request ([workflow](https://github.com/bparlaker/cmpe-git-practice/blob/main/.github/workflows/tests.yml), [runs](https://github.com/bparlaker/cmpe-git-practice/actions)).
-- **Not covered by unit tests:** the JavaScript (map pin, place search, tag suggestions while typing), the look on real phones, the photo size limit and page speed (NFR-6). These are checked by hand and in the user tests.
+- **Not covered by unit tests:** the JavaScript (map pin, place search, tag suggestions while typing), the look on real phones, the photo size limit and page speed (NFR-6). These are checked by hand, by the measurement in 6.2 and in the user tests.
 
 Verbose output (29.11.2026):
 
@@ -244,7 +244,15 @@ Ran 44 tests in 3.239s
 OK
 ```
 
-### 6.2 User tests
+### 6.2 Page speed (NFR-6)
+
+On 29.11 I loaded 8 pages of the deployed site 5 times each in the browser (home, browse, search, search with the Kilim filters, map, sign up, `/api/entries/`, `/api/docs/`) and measured the time until the page "load" event.
+
+- 40 page loads, all 40 under 3 seconds
+- median 0.30 s, 95th percentile 0.43 s, slowest 0.65 s
+- Limit of this test: the archive had few entries, and the server was awake. When the free Render server sleeps, the first request takes about 50 seconds. This is a limit of the free plan, not of the app.
+
+### 6.3 User tests
 
 The protocol (tasks, what I note, success criteria) is in [docs/user-tests.md](https://github.com/bparlaker/cmpe-git-practice/blob/main/docs/user-tests.md).
 
@@ -294,12 +302,11 @@ This section is updated after the demo on 01.12 with the feedback, and submitted
 - **Requirements addressed:** see section 4, with links to the code, the tests and the live site.
 - **Deferred or dropped:**
     - FR-2.5 for attribute names: deferred to the final release. Craft type names were more important, because duplicate craft types split the archive.
-    - NFR-6 (page speed): deferred, I will measure it on the deployed site for the final.
 - **Design changes:** see 2.2 and [docs/design.md](https://github.com/bparlaker/cmpe-git-practice/blob/main/docs/design.md) section 5.
 - **Test coverage:** see 6.1. The server side is well covered, the JavaScript is not.
-- **Deployment:** https://local-art-archive.onrender.com, dockerized. Known issues on the free Render plan: uploaded photos are lost after a new deploy, and the first page after a quiet time takes up to a minute.
+- **Deployment:** https://local-art-archive.onrender.com, dockerized. Known issues on the free Render plan: uploaded photos are lost after a new deploy (since #45 a change only in the documentation does not deploy again), and the first page after a quiet time takes up to a minute.
 - **Reflection:** [to write in my own words]
-- **Plan to the final milestone:** user manual and screenshots on the wiki, the results of the user tests, attribute name suggestions (FR-2.5), page speed (NFR-6), three API scenarios with cURL, v0.9 pre-release on 06.12, final report.
+- **Plan to the final milestone:** user manual and screenshots on the wiki, attribute name suggestions (FR-2.5), page speed with more data, three API scenarios with cURL, v0.9 pre-release on 06.12, final report.
 - **AI usage summary:** [to add, see AI_USAGE.md]
 
 ## 9. Individual contributions
@@ -315,12 +322,15 @@ This section is updated after the demo on 01.12 with the feedback, and submitted
 - **Code-related significant issues:**
     - Prototype: #13 (Docker), #22 to #25 (sign up, kilim entry, map pin, detail page).
     - MVP: #26 to #33 (craft types, tags, search, map, reports, edit and delete, profile, export).
-    - After the MVP features: #34 comments (PR #38), #41 REST API (PR #42), #14 Render deploy (PR #40).
+    - After the MVP features: #34 comments (PR #38), #41 REST API (PR #42), #14 Render deploy (PR #40, #45), #35 phone layout (PR #43).
 - **Non-code-related significant issues:** #2 to #6 (labels, issues, README and wiki notes), #8 to #12 (requirements, use cases, mockups, plan and domain model).
 - **Pull requests:**
     - #38 Comments on entries
     - #39 More tests and CI with GitHub Actions
     - #40 Create the admin account in the Render build
     - #42 REST API with Swagger documentation
+    - #43 Phone layout fixes
+    - #44 MVP report, design and user test protocol
+    - #45 No new Render deploy for documentation changes
     - I am the only developer, so I review my own pull requests: I read the diff and wait for the GitHub Actions check before I merge. There were no merge conflicts, because every branch was merged before the next one started.
 - **Additional information:** until 28.11 I committed directly to `main`. From 29.11 every change goes through a feature branch and a pull request, as the syllabus asks.
