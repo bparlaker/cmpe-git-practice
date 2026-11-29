@@ -22,4 +22,7 @@
     {% endfor %}
   </div>
 {% endfor %}
+
+{# The same link as on the Browse page, so users find it when they need it. #}
+<p class="mt-3">Your craft is not here? <a href="{% url 'define_craft_type' %}">Define a new craft type</a></p>
 {% endblock %}
