@@ -530,3 +530,35 @@ class ApiTests(KilimTestData):
         schema = self.client.get("/api/schema/")
         self.assertEqual(schema.status_code, 200)
         self.assertIn(b"/api/entries/{id}/comments/", schema.content)
+
+
+class AccountAndUploadTests(KilimTestData):
+    """Checks for requirements that had no test of their own (FR-1.2, NFR-3, NFR-4)."""
+
+    def test_log_in_with_the_form(self):
+        # FR-1.2: the real login page, not force_login.
+        response = self.client.post(
+            reverse("login"), {"username": "berker", "password": "pass12345!"}
+        )
+        self.assertRedirects(response, reverse("home"))
+        self.assertContains(self.client.get(reverse("home")), "Log out")
+
+    def test_wrong_password_does_not_log_in(self):
+        response = self.client.post(reverse("login"), {"username": "berker", "password": "wrong"})
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_password_is_stored_hashed(self):
+        # NFR-3: the database never has the password itself.
+        self.user.refresh_from_db()
+        self.assertNotEqual(self.user.password, "pass12345!")
+        self.assertTrue(self.user.password.startswith("pbkdf2_sha256$"))
+        self.assertTrue(self.user.check_password("pass12345!"))
+
+    @override_settings(MAX_IMAGE_SIZE=10)
+    def test_too_big_image_is_refused(self):
+        # NFR-4: I make the limit 10 bytes for this test, so I do not need a 5 MB file.
+        self.client.force_login(self.user)
+        response = self.client.post(reverse("add_entry", args=[self.kilim.id]), self.kilim_data())
+        self.assertContains(response, "is bigger than 5 MB")
+        self.assertFalse(CraftEntry.objects.exists())
