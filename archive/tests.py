@@ -4,7 +4,7 @@ My tests. I run them with:  python manage.py test
 They check the main things of the prototype (units, sign up, adding a
 kilim entry, the detail page), of the MVP (similar names, craft types,
 search, editing, reports and the JSON export) and of the final release
-(comments).
+(comments and more checks for every user story).
 """
 
 import io
@@ -78,7 +78,13 @@ class SignUpTests(TestCase):
 
 
 @override_settings(MEDIA_ROOT=TEST_MEDIA)
-class KilimEntryTests(TestCase):
+class KilimTestData(TestCase):
+    """
+    Only the shared test data and helpers, no tests. Before, my other test
+    classes inherited from KilimEntryTests, so Django ran those tests again
+    for every class. Now every class uses this base and each test runs once.
+    """
+
     @classmethod
     def setUpTestData(cls):
         # The same starting data as on the real site.
@@ -117,6 +123,15 @@ class KilimEntryTests(TestCase):
         }
         return data
 
+    def add_kilim(self, user=None, **changes):
+        self.client.force_login(user or self.user)
+        data = self.kilim_data()
+        data.update(changes)
+        self.client.post(reverse("add_entry", args=[self.kilim.id]), data)
+        return CraftEntry.objects.latest("id")
+
+
+class KilimEntryTests(KilimTestData):
     def test_add_entry_needs_login(self):
         response = self.client.get(reverse("add_entry", args=[self.kilim.id]))
         self.assertEqual(response.status_code, 302)
@@ -182,15 +197,8 @@ class SimilarNameTests(TestCase):
 
 
 @override_settings(MEDIA_ROOT=TEST_MEDIA)
-class MvpTests(KilimEntryTests):
-    """I reuse the kilim test data from KilimEntryTests."""
-
-    def add_kilim(self, user=None, **changes):
-        self.client.force_login(user or self.user)
-        data = self.kilim_data()
-        data.update(changes)
-        self.client.post(reverse("add_entry", args=[self.kilim.id]), data)
-        return CraftEntry.objects.latest("id")
+class MvpTests(KilimTestData):
+    """I reuse the kilim test data from KilimTestData."""
 
     def test_define_craft_type_suggests_similar_name(self):
         self.client.force_login(self.user)
@@ -386,3 +394,79 @@ class CommentTests(TestCase):
         self.client.force_login(self.other)
         response = self.client.post(self.comment_url(), {"text": "hello"})
         self.assertEqual(response.status_code, 404)
+
+
+class FinalReleaseTests(KilimTestData):
+    """More tests for the final release (issue #37). They reuse the kilim data."""
+
+    def make_user(self, name, staff=False):
+        return User.objects.create_user(name, f"{name}@example.com", "pass12345!", is_staff=staff)
+
+    def test_owner_can_edit_the_title(self):
+        entry = self.add_kilim()
+        data = self.kilim_data()
+        data["title"] = "Kilim from Kayseri (fixed title)"
+        # When I edit, I do not have to upload the photo again.
+        del data["images"]
+        self.client.post(reverse("edit_entry", args=[entry.id]), data)
+        entry.refresh_from_db()
+        self.assertEqual(entry.title, "Kilim from Kayseri (fixed title)")
+
+    def test_wrong_image_type_is_refused(self):
+        self.client.force_login(self.user)
+        data = self.kilim_data()
+        # A real picture, but saved as .bmp. Only JPG and PNG are allowed (NFR-4).
+        data["images"] = make_test_image("kilim.bmp")
+        response = self.client.post(reverse("add_entry", args=[self.kilim.id]), data)
+        self.assertContains(response, "is not a JPG or PNG file")
+        self.assertFalse(CraftEntry.objects.exists())
+
+    def test_keyword_search(self):
+        self.add_kilim()
+        found = self.client.get(reverse("entry_list"), {"q": "kayseri"})
+        self.assertContains(found, "Grandmother&#x27;s kilim from Kayseri")
+        not_found = self.client.get(reverse("entry_list"), {"q": "ebru from izmir"})
+        self.assertNotContains(not_found, "Grandmother&#x27;s kilim from Kayseri")
+
+    def test_hidden_entry_is_not_listed_anywhere(self):
+        entry = self.add_kilim()
+        entry.is_hidden = True
+        entry.save()
+        self.client.logout()
+        # Not in the list, not on the map and not in the JSON export.
+        self.assertNotContains(self.client.get(reverse("entry_list")), entry.title.replace("'", "&#x27;"))
+        self.assertNotContains(self.client.get(reverse("map")), entry.get_absolute_url())
+        self.assertEqual(self.client.get(reverse("export_json")).json(), [])
+        # But the owner still sees it on their own profile.
+        self.client.force_login(self.user)
+        profile = self.client.get(reverse("profile", args=[self.user.username]))
+        self.assertContains(profile, entry.get_absolute_url())
+
+    def test_map_has_a_pin_for_each_entry(self):
+        entry = self.add_kilim()
+        response = self.client.get(reverse("map"))
+        self.assertEqual(len(response.context["points"]), 1)
+        self.assertEqual(response.context["points"][0]["lat"], entry.latitude)
+
+    def test_two_reports_on_the_same_entry_are_resolved_together(self):
+        entry = self.add_kilim()
+        url = reverse("report_content", args=["entry", entry.id])
+        for name in ["ayse", "mehmet"]:
+            self.client.force_login(self.make_user(name))
+            self.client.post(url, {"reason": "wrong_value"})
+        self.assertEqual(Report.objects.filter(status=Report.OPEN).count(), 2)
+
+        # The admin dismisses one report, so both are closed and the entry stays visible.
+        self.client.force_login(self.make_user("admin", staff=True))
+        first = Report.objects.first()
+        self.client.post(reverse("resolve_report", args=[first.id]), {"action": "dismiss"})
+        self.assertEqual(Report.objects.filter(status=Report.OPEN).count(), 0)
+        entry.refresh_from_db()
+        self.assertFalse(entry.is_hidden)
+
+    def test_logout_only_works_with_post(self):
+        # Logging out changes the session, so a simple link (GET) must not do it.
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(reverse("logout")).status_code, 405)
+        self.client.post(reverse("logout"))
+        self.assertEqual(self.client.get(reverse("choose_craft_type")).status_code, 302)
