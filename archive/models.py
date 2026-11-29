@@ -273,6 +273,31 @@ class AttributeValue(models.Model):
         return self.text
 
 
+class Comment(models.Model):
+    """
+    A comment under an entry (FR-8.1). It is not part of the entry data, it is
+    only a short message from another user, like "my grandmother had the same
+    pattern". The entry itself still has only one free text field.
+    """
+
+    entry = models.ForeignKey(CraftEntry, on_delete=models.CASCADE, related_name="comments")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    # I keep comments short on purpose, 500 characters is enough for a note.
+    text = models.CharField(max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        # Oldest first, so the comments read like a conversation.
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"{self.author} on {self.entry}"
+
+    def can_be_deleted_by(self, user):
+        # The author can delete their own comment and the admin can delete any comment.
+        return user.is_authenticated and (user == self.author or user.is_staff)
+
+
 class Report(models.Model):
     """
     A report about wrong or meaningless data (FR-7.1, FR-7.2).

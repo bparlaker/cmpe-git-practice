@@ -2,8 +2,9 @@
 My tests. I run them with:  python manage.py test
 
 They check the main things of the prototype (units, sign up, adding a
-kilim entry, the detail page) and of the MVP (similar names, craft types,
-search, editing, reports and the JSON export).
+kilim entry, the detail page), of the MVP (similar names, craft types,
+search, editing, reports and the JSON export) and of the final release
+(comments).
 """
 
 import io
@@ -17,7 +18,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
-from .models import Color, CraftEntry, CraftType, Report, Tag
+from .models import Color, Comment, CraftEntry, CraftType, Report, Tag
 from .similar import similar_names
 from .units import from_base, to_base
 
@@ -322,3 +323,66 @@ class MvpTests(KilimEntryTests):
         response = self.client.get(reverse("browse"))
         self.assertContains(response, "Kilim")
         self.assertContains(response, '<span class="badge text-bg-light">1</span>', html=True)
+
+
+class CommentTests(TestCase):
+    """FR-8.1: comments under an entry."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("load_initial_data", verbosity=0)
+        cls.owner = User.objects.create_user("berker", "b@example.com", "pass12345!")
+        cls.other = User.objects.create_user("ayse", "a@example.com", "pass12345!")
+        cls.admin = User.objects.create_user("admin", "admin@example.com", "pass12345!", is_staff=True)
+        # A simple entry without attribute values is enough for comments.
+        cls.entry = CraftEntry.objects.create(
+            title="Grandmother's kilim",
+            craft_type=CraftType.objects.get(name="Kilim"),
+            owner=cls.owner,
+            latitude=38.72,
+            longitude=35.48,
+        )
+
+    def comment_url(self):
+        return reverse("add_comment", args=[self.entry.id])
+
+    def test_logged_in_user_can_comment(self):
+        self.client.force_login(self.other)
+        response = self.client.post(self.comment_url(), {"text": "My grandmother had one like this."})
+        self.assertRedirects(response, self.entry.get_absolute_url() + "#comments")
+        comment = Comment.objects.get()
+        self.assertEqual(comment.author, self.other)
+        # The comment shows on the detail page with its author.
+        page = self.client.get(self.entry.get_absolute_url())
+        self.assertContains(page, "My grandmother had one like this.")
+        self.assertContains(page, "Comments (1)")
+
+    def test_visitor_cannot_comment(self):
+        response = self.client.post(self.comment_url(), {"text": "hello"})
+        # A visitor is sent to the login page and nothing is saved.
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("login"), response.url)
+        self.assertFalse(Comment.objects.exists())
+
+    def test_empty_comment_is_not_saved(self):
+        self.client.force_login(self.other)
+        self.client.post(self.comment_url(), {"text": "    "})
+        self.assertFalse(Comment.objects.exists())
+
+    def test_only_author_or_admin_can_delete(self):
+        comment = Comment.objects.create(entry=self.entry, author=self.other, text="nice")
+        delete_url = reverse("delete_comment", args=[comment.id])
+        # The owner of the entry is not the author of the comment, so no.
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.post(delete_url).status_code, 403)
+        # The admin can delete it.
+        self.client.force_login(self.admin)
+        self.client.post(delete_url)
+        self.assertFalse(Comment.objects.exists())
+
+    def test_no_comments_on_hidden_entry(self):
+        self.entry.is_hidden = True
+        self.entry.save()
+        self.client.force_login(self.other)
+        response = self.client.post(self.comment_url(), {"text": "hello"})
+        self.assertEqual(response.status_code, 404)

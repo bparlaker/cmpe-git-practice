@@ -14,6 +14,7 @@ from django.views.decorators.http import require_POST
 
 from .forms import (
     AttributeFormSet,
+    CommentForm,
     CraftTypeForm,
     EntryForm,
     FilterForm,
@@ -24,6 +25,7 @@ from .models import (
     AttributeDefinition,
     AttributeValue,
     Category,
+    Comment,
     CraftEntry,
     CraftType,
     EntryImage,
@@ -163,7 +165,50 @@ def entry_detail(request, pk):
     # UC-05 alternative flow: a hidden entry is "not available", except for the admin.
     if entry.is_hidden and not request.user.is_staff:
         return render(request, "archive/not_available.html", status=404)
-    return render(request, "archive/entry_detail.html", {"entry": entry})
+    context = {
+        "entry": entry,
+        "comments": entry.comments.select_related("author"),
+        # The comment box is only for logged-in users (FR-8.1).
+        "comment_form": CommentForm() if request.user.is_authenticated else None,
+    }
+    return render(request, "archive/entry_detail.html", context)
+
+
+# ---------- Comments ----------
+
+
+@login_required
+@require_POST
+def add_comment(request, pk):
+    """FR-8.1: a logged-in user writes a comment under an entry."""
+    entry = get_object_or_404(CraftEntry, pk=pk)
+    # Nobody can comment on an entry that the admin has hidden.
+    if entry.is_hidden:
+        raise Http404
+    form = CommentForm(request.POST)
+    if form.is_valid():
+        comment = form.save(commit=False)
+        comment.entry = entry
+        comment.author = request.user
+        comment.save()
+        messages.success(request, "Your comment is added.")
+    else:
+        messages.error(request, "The comment is empty.")
+    # "#comments" brings the user back down to the comments, not to the top of the page.
+    return redirect(entry.get_absolute_url() + "#comments")
+
+
+@login_required
+@require_POST
+def delete_comment(request, pk):
+    """The author or the admin deletes a comment."""
+    comment = get_object_or_404(Comment, pk=pk)
+    if not comment.can_be_deleted_by(request.user):
+        return HttpResponseForbidden("You can only delete your own comments.")
+    entry = comment.entry
+    comment.delete()
+    messages.success(request, "The comment is deleted.")
+    return redirect(entry.get_absolute_url() + "#comments")
 
 
 # ---------- Defining a new craft type ----------

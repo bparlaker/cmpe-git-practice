@@ -3,7 +3,7 @@ from django.conf import settings
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 
-from .models import AttributeDefinition, Category, Color, CraftType, Report, Tag
+from .models import AttributeDefinition, Category, Color, Comment, CraftType, Report, Tag
 from .similar import same_name_exists, similar_names
 from .units import to_base, from_base, units_like
 
@@ -337,6 +337,27 @@ AttributeFormSet = forms.inlineformset_factory(
     validate_min=True,
     can_delete=False,
 )
+
+
+class CommentForm(forms.ModelForm):
+    """One text box under the entry (FR-8.1)."""
+
+    class Meta:
+        model = Comment
+        fields = ["text"]
+        labels = {"text": "Your comment"}
+        widgets = {"text": forms.Textarea(attrs={"rows": 2, "maxlength": 500})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        add_bootstrap_classes(self)
+
+    def clean_text(self):
+        # A comment with only spaces is empty, so I do not save it.
+        text = self.cleaned_data["text"].strip()
+        if not text:
+            raise forms.ValidationError("The comment is empty.")
+        return text
 
 
 class ReportForm(forms.Form):
