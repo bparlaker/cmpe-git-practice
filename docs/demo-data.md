@@ -18,4 +18,4 @@ The photos are real photos from Wikimedia Commons. They only show what such an o
 
 ## Known limit
 
-On the free Render plan uploaded photos are saved on the server's disk, and this disk is reset on a new deploy. If the photos are gone, I upload them again from the links above.
+Before PR #51 the photos were saved on the server's disk, and the free Render plan resets that disk when the server sleeps. Now they are saved in the database. If the database is ever reset, I upload the photos again from the links above.
