@@ -24,14 +24,14 @@ Success means the person finishes the task without my help.
 
 ## Walkthrough before the user tests (not a user test)
 
-Before the tests with real people, the six tasks were done once on the deployed site on 30.11, on a phone-sized screen (375 x 812). This walkthrough was done with an AI assistant (Claude) that used the site in a browser. It is not a user test: it does not show how a real person thinks, it only finds problems early. See AI_USAGE.md.
+Before the tests with real people, the six tasks were done on the deployed site on 30.11: first on a phone-sized screen (375 x 812) without saving anything, then tasks 3, 5 and 6 again on a laptop screen with a normal test account (`test`), this time saved. This walkthrough was done with an AI assistant (Claude) that used the site in a browser. It is not a user test: it does not show how a real person thinks, it only finds problems early. See AI_USAGE.md.
 
 - **Task 1 (find the kilim from Kayseri):** done. Menu > Search > keyword "Kayseri" > 1 entry, the card shows 120 x 180 cm and the entry page has a "Width" row. On the home page the kilim is the last of 9 cards, so search is faster than scrolling.
 - **Task 2 (sign up):** the form was checked but not sent, because it needs a real password. The rules for the password are shown as a short list under the field. "Letters, digits and @/./+/-/_ only" under the user name is Django's default text and a bit technical.
-- **Task 3 (add a kilim):** the form was filled and sent with mistakes on purpose (no size, no pin, the tag "dowy"). Nothing was saved, the title and the tags stayed, every missing field was marked, and the site asked "did you mean dowry?". The correct save is covered by the unit test `test_add_kilim_entry` and is left for the real testers.
+- **Task 3 (add a kilim):** on the phone the form was sent with mistakes on purpose (no size, no pin, the tag "dowy"): nothing was saved, the title and the tags stayed, every missing field was marked, and the site asked "did you mean dowry?". With the test account the kilim "Small kilim from Bergama" was saved: 80 cm and 1.2 m, two colors, one pattern, the place found with the place search "Bergama". The tag typo "villag" gave "did you mean village?" and all other fields, also the pin, stayed. The page shows 80 x 120 cm.
 - **Task 4 (kilims longer than 1.5 m):** done. Choosing "Kilim" loads its filters at once. Length from 1.5 m finds the kilims with 180 cm and 160 cm, not the one with 140 cm.
-- **Task 5 (comment):** the comment box and the "Add comment" button are on the entry page. Not sent, so no test comment is left on the live site.
-- **Task 6 (tell the admin):** the "Report" button is at the top of the entry page. The form has 5 clear reasons and says that only the admin sees the report. Not sent.
+- **Task 5 (comment):** with the test account a comment was written under ayse's prayer rug. It shows the author and the time, and the author sees a "Delete" button.
+- **Task 6 (tell the admin):** the "Report" button is at the top of the entry page. The form has 5 clear reasons and says that only the admin sees the report. With the test account a report "A value is wrong" was sent for mehmet's kilim, and the page said "Your report was sent to the admin". The report queue is not open for the test account (it goes to the admin login).
 
 Problems found on the phone screen:
 
@@ -41,53 +41,57 @@ Problems found on the phone screen:
 4. The checkboxes are small (13 px, rows of 24 px) for fingers.
 5. On the entry page the comments come before the table with the fields.
 6. The menu button for phones has no text for screen readers.
+7. The report form has no field to say which value is wrong, so the admin has to guess.
+
+What I changed after the walkthrough (PR #54): problems 1, 2, 4, 5 and 6 are fixed. The search opens at the results, step 1 of "Add entry" only shows families with craft types, the checkboxes are bigger on phones, the comments come after the fields, and the menu button has a label. Problems 3 (the pin at the end of the form) and 7 (a text field in the report form) need bigger changes and are planned for the final release.
 
 ## Results
 
-Each tester gets one block. I fill it in right after the test.
+Two people did the tests on the deployed site on their own, after the fixes in PR #54. I use "Tester 1" and "Tester 2" instead of their names. Both finished all six tasks. "With trouble" means they finished it, but got stuck on the way.
 
 ### Tester 1
 
-- Who: (for example "a classmate, uses the web every day, not a developer")
-- Device:
-- Date:
-- Task 1:
-- Task 2:
-- Task 3:
-- Task 4:
-- Task 5:
-- Task 6:
-- Hardest part:
-- What they would change:
+- Device: laptop
+- Task 1: done. Found the kilim from Kayseri with the search box, width 120 cm.
+- Task 2: done.
+- Task 3: done. Added a kilim from Malatya: 100 x 170 cm, 3 colors, the tree of life pattern. The place search on the map worked.
+- Task 4: done with trouble. Found 2 kilims (Sivas 160 cm, Kayseri 180 cm). The length filter only shows up after choosing "Kilim".
+- Task 5: done. Wrote a comment under mehmet's kilim from Sivas.
+- Task 6: done with trouble. The "Report" button is not shown before login, and the form has no box to explain what is wrong. Reported the Kütahya tile.
+- Hardest part: task 4, finding the length filter.
+- What they would change: show the length filter from the start, write "width x length" on the cards, add a field choice and a text box to the report form, hide empty categories, put labels on the number boxes of the filters.
 
 ### Tester 2
 
-- Who:
-- Device:
-- Date:
-- Task 1:
-- Task 2:
-- Task 3:
-- Task 4:
-- Task 5:
-- Task 6:
-- Hardest part:
-- What they would change:
+- Device: phone view
+- Task 1: done. Found the kilim on the map, width 120 cm. The "JSON" button is at the top of the entry page and the width and length are about two screens lower.
+- Task 2: done with trouble. The login page showed the English error "403 CSRF verification failed".
+- Task 3: done with trouble. Added an ebru from Tokat: 30 x 45 cm, 3 colors. The ebru form has no pattern field. The error message was about three screens away from the field. A tap on the map put the pin in the wrong place and the place name stayed empty, the place search fixed it.
+- Task 4: done with trouble. Found 3 results. The keyword search "kilim 150" found nothing. On the phone the results start on the second screen. Writing "1,5" with a comma drops all the filters.
+- Task 5: done. Wrote a comment under the flower ebru from Üsküdar, Turkish letters work. The comment box is at the very end of the page.
+- Task 6: done with trouble. Reported that the "Maker" field does not match the story, but could not write this in the form.
+- Hardest part: task 3, putting the pin on the map, and the error message that was not on the screen.
+- What they would change: a Turkish interface, jump to the wrong field after an error, fill in the place name after a tap on the map, fold the filters on the phone and accept a comma, show width and length at the top of the page, a clear message for the session error.
 
-### Tester 3
+## What I learned from the tests
 
-- Who:
-- Device:
-- Date:
-- Task 1:
-- Task 2:
-- Task 3:
-- Task 4:
-- Task 5:
-- Task 6:
-- Hardest part:
-- What they would change:
+- All 12 tasks (6 per tester) were finished, so the core workflow works for real users. 7 of 12 were done with some trouble.
+- The same problems came up as in the walkthrough: the report form needs a text box (both testers), the error message and the map pin on the long form (tester 2), and long filters on the phone.
+- The real users also found problems that the walkthrough and the unit tests did not find:
+    - "1,5" with a comma drops all filters. In Turkey people write decimals with a comma.
+    - An English "403 CSRF verification failed" page on login. I could not repeat it, Django shows it for example when the login form was open for a long time. The page does not say what to do.
+    - A tap on the map does not fill in the place name.
+    - The length filter is hidden until "Kilim" is chosen, and the keyword search does not understand sizes.
+- The entry page shows the JSON button first and the measurements low on the phone.
 
-## What I changed after the tests
+## What I change after the tests
 
-- (fill in after the tests)
+The demo is on 01.12, so I do not change the code in a hurry before it. These go into the final release, the most important first:
+
+1. Accept a comma in the number filters ("1,5").
+2. A text box in the report form, and a choice of the field that is wrong.
+3. A clear page for the session (CSRF) error, with a link back to the login.
+4. After a failed save, jump to the first field with an error. Fill in the place name after a tap on the map.
+5. Show width and length near the top of the entry page and "width x length" on the cards. Move the JSON button down.
+6. Show the size filter earlier, or explain that it comes after choosing a craft type.
+7. A Turkish interface is a bigger change, I note it for after the course.
