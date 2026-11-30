@@ -9,8 +9,7 @@ flowchart LR
     B[Browser] -->|HTML pages| D
     C[Other programs, cURL] -->|JSON| D
     subgraph Render
-        D[Django app<br/>gunicorn + WhiteNoise] --> P[(PostgreSQL)]
-        D --> M[media folder<br/>uploaded photos]
+        D[Django app<br/>gunicorn + WhiteNoise] --> P[(PostgreSQL<br/>data and photos)]
     end
     B -->|map tiles, place search| O[OpenStreetMap<br/>and Nominatim]
 ```
@@ -18,6 +17,7 @@ flowchart LR
 - **Django (MTV):** `archive/models.py` (model), `templates/` (template), `archive/views.py` (view, the pages) and `archive/api.py` (the REST API).
 - **One app:** everything about the archive is in the `archive` app. The project settings and the main URLs are in `localart/`.
 - **Database:** SQLite on my computer, PostgreSQL in Docker and on Render. The `DATABASE_URL` variable decides which one.
+- **Photos:** saved in the database too (`archive/storage.py`, table `StoredFile`), not on the disk. The free Render plan resets the disk when the server sleeps, the database is kept.
 - **Static files:** WhiteNoise serves the CSS and JavaScript. Bootstrap, Leaflet and Swagger UI come from a CDN.
 - **Map:** Leaflet with OpenStreetMap tiles. The place search uses Nominatim.
 
@@ -156,3 +156,4 @@ stateDiagram-v2
 6. **No Pattern class.** In Milestone 1 a pattern was its own entity. Now the patterns of a craft type are the allowed values of its "Patterns" field (multiple choice), like every other choice.
 7. **No approval status for craft types.** A new craft type can be used right away. Duplicates are prevented by the similar name warning, wrong types are reported to the admin.
 8. **No area unit.** m² is not in the unit list, because no craft type uses it yet.
+9. **Photos in the database.** Uploaded photos were saved in a `media` folder on the disk and were lost when the free Render server slept. Now a small storage class saves them in the `StoredFile` table. The URLs (`/media/...`) did not change.
