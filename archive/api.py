@@ -5,7 +5,7 @@ The Swagger page with all endpoints is at /api/docs/.
 
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiExample, OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import generics, viewsets
 
 from .models import Category, CraftEntry, CraftType, Tag
@@ -18,13 +18,55 @@ from .serializers import (
 )
 
 
+# Example answers for the Swagger page. They are shortened versions of real
+# answers from my demo data, so a reader sees the shape of the JSON quickly.
+ENTRY_EXAMPLE = {
+    "id": 1,
+    "title": "Grandmother's kilim from Kayseri",
+    "craft_type": "Kilim",
+    "owner": "demo",
+    "place_name": "Kayseri",
+    "latitude": 38.72,
+    "longitude": 35.48,
+    "attributes": {
+        "Width": {"value": 120.0, "unit": "cm"},
+        "Length": {"value": 180.0, "unit": "cm"},
+        "Weaving technique": ["slit tapestry"],
+        "Dye type": "natural",
+        "Patterns": ["elibelinde", "koçboynuzu (ram's horn)"],
+    },
+    "colors": ["cream", "indigo", "red"],
+    "tags": ["dowry", "kayseri"],
+    "caption": "120 x 180 cm · wool · cream, indigo, red · Kayseri",
+    "personal_story": "My grandmother wove this kilim for her dowry in the 1960s.",
+    "images": [],
+    "created_at": "2026-11-29T18:53:00+03:00",
+    "url": "https://local-art-archive.onrender.com/entries/1/",
+}
+
+
 @extend_schema(
     parameters=[
         OpenApiParameter("q", str, description="Keyword in the title, story, place or tags"),
         OpenApiParameter("craft_type", int, description="Only entries of this craft type (id)"),
         OpenApiParameter("tag", str, description="Only entries with this tag (name)"),
         OpenApiParameter("color", str, description="Only entries with this color (name)"),
-    ]
+    ],
+)
+@extend_schema_view(
+    list=extend_schema(
+        examples=[
+            OpenApiExample(
+                "Kilims with the tag kayseri",
+                summary="GET /api/entries/?tag=kayseri",
+                value={"count": 1, "next": None, "previous": None, "results": [ENTRY_EXAMPLE]},
+                response_only=True,
+            )
+        ]
+    ),
+    retrieve=extend_schema(
+        examples=[OpenApiExample("One kilim", value=ENTRY_EXAMPLE, response_only=True)]
+    ),
 )
 class CraftEntryViewSet(viewsets.ReadOnlyModelViewSet):
     """
@@ -59,6 +101,45 @@ class CraftEntryViewSet(viewsets.ReadOnlyModelViewSet):
         return entries.distinct()
 
 
+@extend_schema_view(
+    retrieve=extend_schema(
+        examples=[
+            OpenApiExample(
+                "The Kilim craft type",
+                summary="GET /api/craft-types/1/ (shortened)",
+                value={
+                    "id": 1,
+                    "name": "Kilim",
+                    "category": "Textile Arts > Flat-woven Rugs",
+                    "description": "A flat-woven rug without pile.",
+                    "is_predefined": True,
+                    "entry_count": 3,
+                    "attributes": [
+                        {
+                            "id": 1,
+                            "name": "Width",
+                            "data_type": "measurement",
+                            "unit": "cm",
+                            "allowed_values": [],
+                            "required": True,
+                            "show_in_caption": True,
+                        },
+                        {
+                            "id": 5,
+                            "name": "Warp material",
+                            "data_type": "single",
+                            "unit": "",
+                            "allowed_values": ["wool", "goat hair", "cotton"],
+                            "required": True,
+                            "show_in_caption": True,
+                        },
+                    ],
+                },
+                response_only=True,
+            )
+        ]
+    )
+)
 class CraftTypeViewSet(viewsets.ReadOnlyModelViewSet):
     """The craft types with their fields. A program can build its own form from this."""
 
@@ -78,6 +159,28 @@ class TagViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = TagSerializer
 
 
+@extend_schema_view(
+    post=extend_schema(
+        examples=[
+            OpenApiExample(
+                "Write a comment",
+                value={"text": "The same pattern is on my grandmother's kilim in Sivas."},
+                request_only=True,
+            ),
+            OpenApiExample(
+                "The saved comment",
+                value={
+                    "id": 3,
+                    "author": "demo",
+                    "text": "The same pattern is on my grandmother's kilim in Sivas.",
+                    "created_at": "2026-11-29T19:17:14+03:00",
+                },
+                response_only=True,
+                status_codes=["201"],
+            ),
+        ]
+    )
+)
 class EntryCommentList(generics.ListCreateAPIView):
     """
     GET: the comments of one entry, oldest first.
