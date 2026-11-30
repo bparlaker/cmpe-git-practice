@@ -8,8 +8,6 @@ search, editing, reports and the JSON export) and of the final release
 """
 
 import io
-import shutil
-import tempfile
 
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -18,12 +16,9 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
-from .models import Color, Comment, CraftEntry, CraftType, Report, Tag
+from .models import Color, Comment, CraftEntry, CraftType, Report, StoredFile, Tag
 from .similar import similar_names
 from .units import from_base, to_base
-
-# Uploaded test photos go into a temporary folder that I delete at the end.
-TEST_MEDIA = tempfile.mkdtemp()
 
 
 def make_test_image(name="kilim.png"):
@@ -77,7 +72,6 @@ class SignUpTests(TestCase):
         self.assertEqual(User.objects.count(), 1)
 
 
-@override_settings(MEDIA_ROOT=TEST_MEDIA)
 class KilimTestData(TestCase):
     """
     Only the shared test data and helpers, no tests. Before, my other test
@@ -91,11 +85,6 @@ class KilimTestData(TestCase):
         call_command("load_initial_data", verbosity=0)
         cls.kilim = CraftType.objects.get(name="Kilim")
         cls.user = User.objects.create_user("berker", "b@example.com", "pass12345!")
-
-    @classmethod
-    def tearDownClass(cls):
-        super().tearDownClass()
-        shutil.rmtree(TEST_MEDIA, ignore_errors=True)
 
     def field(self, name):
         # Form field name of a kilim attribute, for example "attr_3".
@@ -196,7 +185,6 @@ class SimilarNameTests(TestCase):
         self.assertEqual(similar_names("Kilim", ["kilim"]), [])
 
 
-@override_settings(MEDIA_ROOT=TEST_MEDIA)
 class MvpTests(KilimTestData):
     """I reuse the kilim test data from KilimTestData."""
 
@@ -562,3 +550,33 @@ class AccountAndUploadTests(KilimTestData):
         response = self.client.post(reverse("add_entry", args=[self.kilim.id]), self.kilim_data())
         self.assertContains(response, "is bigger than 5 MB")
         self.assertFalse(CraftEntry.objects.exists())
+
+
+class PhotoStorageTests(KilimTestData):
+    """
+    The photos are saved in the database (archive/storage.py), because the
+    disk on the free Render plan is reset when the server sleeps (NFR-1).
+    """
+
+    def test_photo_is_saved_in_the_database(self):
+        entry = self.add_kilim()
+        name = entry.images.get().image.name
+        self.assertTrue(name.startswith("entries/"))
+        self.assertTrue(StoredFile.objects.filter(name=name, content_type="image/png").exists())
+
+    def test_photo_url_sends_the_photo(self):
+        entry = self.add_kilim()
+        image = entry.images.get().image
+        response = self.client.get(image.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "image/png")
+        self.assertEqual(response.content, bytes(StoredFile.objects.get(name=image.name).content))
+
+    def test_two_photos_with_the_same_name_are_both_kept(self):
+        first = self.add_kilim().images.get().image.name
+        second = self.add_kilim().images.get().image.name
+        self.assertNotEqual(first, second)
+        self.assertEqual(StoredFile.objects.count(), 2)
+
+    def test_unknown_photo_gives_404(self):
+        self.assertEqual(self.client.get("/media/entries/nothing.jpg").status_code, 404)

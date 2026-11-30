@@ -114,12 +114,15 @@ if DEBUG:
     STATIC_BACKEND = "django.contrib.staticfiles.storage.StaticFilesStorage"
 else:
     STATIC_BACKEND = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+# Uploaded photos are saved in the database, not on the disk. On the free
+# Render plan the disk is reset when the server sleeps or deploys again, and
+# the photos were lost (see archive/storage.py).
 STORAGES = {
-    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "default": {"BACKEND": "archive.storage.DatabaseStorage"},
     "staticfiles": {"BACKEND": STATIC_BACKEND},
 }
 
-# Uploaded photos go into the "media" folder.
+# The photos have URLs like /media/entries/kilim.jpg (see archive/urls.py).
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 

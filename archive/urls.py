@@ -30,4 +30,6 @@ urlpatterns = [
     path("report/<str:kind>/<int:pk>/", views.report_content, name="report_content"),
     path("reports/", views.report_queue, name="report_queue"),
     path("reports/<int:pk>/resolve/", views.resolve_report, name="resolve_report"),
+    # Uploaded photos, read from the database (see storage.py).
+    path("media/<path:name>", views.media_file, name="media_file"),
 ]

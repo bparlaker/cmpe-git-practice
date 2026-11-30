@@ -1,7 +1,5 @@
-from django.conf import settings
 from django.contrib import admin
-from django.urls import include, path, re_path
-from django.views.static import serve
+from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.routers import DefaultRouter
 
@@ -24,9 +22,7 @@ urlpatterns = [
     path("api/entries/<int:pk>/comments/", api.EntryCommentList.as_view(), name="api-entry-comments"),
     path("api/schema/", SpectacularAPIView.as_view(), name="api-schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="api-schema"), name="api-docs"),
+    # The pages of my app. The uploaded photos (/media/...) are also served
+    # there, from the database (see archive/storage.py).
     path("", include("archive.urls")),
-    # Uploaded photos. Django normally serves them only in DEBUG mode, but on
-    # the free Render plan I have no other server for them, so I serve them
-    # here. This is fine for a small class project, not for a big site.
-    re_path(r"^media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
 ]
