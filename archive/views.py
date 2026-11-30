@@ -8,7 +8,7 @@ from django.contrib.auth.models import User
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, Q
-from django.http import Http404, HttpResponseForbidden, JsonResponse
+from django.http import Http404, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -30,6 +30,7 @@ from .models import (
     CraftType,
     EntryImage,
     Report,
+    StoredFile,
     Tag,
 )
 from .similar import similar_names
@@ -473,3 +474,15 @@ def resolve_report(request, pk):
     same_target.update(status=Report.RESOLVED, admin_action=action)
     messages.success(request, "The report is resolved.")
     return redirect("report_queue")
+
+
+def media_file(request, name):
+    """
+    Sends an uploaded photo from the database (see storage.py).
+    The file name never changes, so the browser can keep it for a day.
+    """
+    stored = get_object_or_404(StoredFile, name=name)
+    response = HttpResponse(bytes(stored.content), content_type=stored.content_type)
+    response["Content-Length"] = stored.size
+    response["Cache-Control"] = "public, max-age=86400"
+    return response
