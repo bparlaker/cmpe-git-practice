@@ -153,3 +153,6 @@ stateDiagram-v2
 3. **Attribute data types:** I dropped "location" as a data type, because the production place is already the map pin of the entry. I added "short text" (max 100 characters) for names like the maker or the artist.
 4. **Images are optional.** Milestone 1 said "one or more images". Many people do not have a good photo, so an entry can be saved without a photo and the page shows "no photo yet".
 5. **REST API** (`archive/api.py`) is a new layer next to the HTML pages. It reuses the same models and the same `export_value()` as the JSON export.
+6. **No Pattern class.** In Milestone 1 a pattern was its own entity. Now the patterns of a craft type are the allowed values of its "Patterns" field (multiple choice), like every other choice.
+7. **No approval status for craft types.** A new craft type can be used right away. Duplicates are prevented by the similar name warning, wrong types are reported to the admin.
+8. **No area unit.** m² is not in the unit list, because no craft type uses it yet.
