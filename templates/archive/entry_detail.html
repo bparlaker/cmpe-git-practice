@@ -44,39 +44,6 @@
       <h2 class="h5 mt-3">Personal story</h2>
       <p>{{ entry.personal_story|linebreaksbr }}</p>
     {% endif %}
-
-    {# Comments (FR-8.1). The id lets me jump here with "#comments". #}
-    <h2 class="h5 mt-4" id="comments">Comments ({{ comments|length }})</h2>
-    {% for comment in comments %}
-      <div class="border rounded p-2 mb-2">
-        <div class="small text-muted d-flex justify-content-between">
-          <span>
-            <a href="{% url 'profile' comment.author.username %}">{{ comment.author.username }}</a>
-            · {{ comment.created_at|date:"j M Y, H:i" }}
-          </span>
-          {% if user == comment.author or user.is_staff %}
-            {# Deleting changes data, so it is a POST form and not a link. #}
-            <form method="post" action="{% url 'delete_comment' comment.id %}">
-              {% csrf_token %}
-              <button class="btn btn-link btn-sm p-0 text-danger">Delete</button>
-            </form>
-          {% endif %}
-        </div>
-        <p class="mb-0">{{ comment.text|linebreaksbr }}</p>
-      </div>
-    {% empty %}
-      <p class="small text-muted">No comments yet.</p>
-    {% endfor %}
-
-    {% if comment_form %}
-      <form method="post" action="{% url 'add_comment' entry.id %}" class="mt-2 mb-4">
-        {% csrf_token %}
-        {% include "archive/_field.html" with field=comment_form.text %}
-        <button class="btn btn-primary btn-sm">Add comment</button>
-      </form>
-    {% else %}
-      <p class="small"><a href="{% url 'login' %}?next={{ request.path|urlencode }}">Log in</a> to write a comment.</p>
-    {% endif %}
   </div>
 
   <div class="col-lg-5">
@@ -111,6 +78,43 @@
     {# The map reads the pin from these data attributes. #}
     <div id="detail-map" class="map-box small-map"
          data-lat="{{ entry.latitude|stringformat:'f' }}" data-lng="{{ entry.longitude|stringformat:'f' }}"></div>
+  </div>
+
+  {# The comments are a column of their own, so on a phone they come after the #}
+  {# fields and the map. On a big screen they stay on the left. #}
+  <div class="col-lg-7">
+    {# Comments (FR-8.1). The id lets me jump here with "#comments". #}
+    <h2 class="h5 mt-4" id="comments">Comments ({{ comments|length }})</h2>
+    {% for comment in comments %}
+      <div class="border rounded p-2 mb-2">
+        <div class="small text-muted d-flex justify-content-between">
+          <span>
+            <a href="{% url 'profile' comment.author.username %}">{{ comment.author.username }}</a>
+            · {{ comment.created_at|date:"j M Y, H:i" }}
+          </span>
+          {% if user == comment.author or user.is_staff %}
+            {# Deleting changes data, so it is a POST form and not a link. #}
+            <form method="post" action="{% url 'delete_comment' comment.id %}">
+              {% csrf_token %}
+              <button class="btn btn-link btn-sm p-0 text-danger">Delete</button>
+            </form>
+          {% endif %}
+        </div>
+        <p class="mb-0">{{ comment.text|linebreaksbr }}</p>
+      </div>
+    {% empty %}
+      <p class="small text-muted">No comments yet.</p>
+    {% endfor %}
+
+    {% if comment_form %}
+      <form method="post" action="{% url 'add_comment' entry.id %}" class="mt-2 mb-4">
+        {% csrf_token %}
+        {% include "archive/_field.html" with field=comment_form.text %}
+        <button class="btn btn-primary btn-sm">Add comment</button>
+      </form>
+    {% else %}
+      <p class="small"><a href="{% url 'login' %}?next={{ request.path|urlencode }}">Log in</a> to write a comment.</p>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

@@ -3,7 +3,8 @@
 {% block content %}
 <h1 class="h3">Search and filter</h1>
 
-<form method="get" class="border rounded p-3 mb-4">
+{# "#results": after a search the page opens at the results, not at the top of the long form. #}
+<form method="get" action="#results" id="search-form" class="border rounded p-3 mb-4">
   <div class="row g-2">
     <div class="col-md-4">{{ form.q.label_tag }} {{ form.q }}</div>
     {# Changing the craft type reloads the page, so its own filters appear. #}
@@ -39,7 +40,7 @@
 
 {% if form.tag.value %}<p>Entries with the tag <span class="badge text-bg-secondary">{{ form.tag.value }}</span></p>{% endif %}
 
-<p class="text-muted">{{ page.paginator.count }} entr{{ page.paginator.count|pluralize:"y,ies" }} found.</p>
+<p class="text-muted" id="results">{{ page.paginator.count }} entr{{ page.paginator.count|pluralize:"y,ies" }} found. <a href="#search-form" class="small">Change the search</a></p>
 <div class="row">
   {% for entry in page %}
     {% include "archive/_entry_card.html" %}
@@ -68,6 +69,8 @@
   // When the craft type changes, I send the form right away so the page
   // can show the filters of that craft type.
   document.getElementById("id_craft_type").addEventListener("change", function () {
+    // Here the user wants to see the new filters, so I do not jump to the results.
+    this.form.action = "";
     this.form.submit();
   });
 </script>
