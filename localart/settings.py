@@ -129,6 +129,13 @@ MEDIA_ROOT = BASE_DIR / "media"
 # Images can be at most 5 MB (NFR-4).
 MAX_IMAGE_SIZE = 5 * 1024 * 1024
 
+# The map tiles come from OpenStreetMap, and their usage policy blocks tile
+# requests without a Referer ("Access blocked"). Django's default policy
+# "same-origin" sends no Referer to other sites, so the map was empty for new
+# visitors. With this policy other sites only see the site address, not the
+# full page URL.
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Where Django sends people after login and logout.
