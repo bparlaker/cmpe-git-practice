@@ -39,7 +39,8 @@ The full SRS with all functional and non-functional requirements and their MoSCo
 3. **FR-3.7 images are optional.** Milestone 1 said "one or more images". Many people do not have a good photo of an old object, and a required photo stopped them from adding the entry. The page shows "no photo yet" instead.
 4. **FR-8.1 comments are done.** It was a *Could* without a use case in Milestone 1. I added it for the final release because it was cheap and makes the archive more social. A comment is not entry data.
 5. **New: REST API.** The MVP specification asks for API documentation, so I added a read API for entries, craft types, categories and tags, and a comments endpoint. It is not a new user-facing requirement, it is a second way to reach the same data (it supports NFR-8).
-6. **Moodle dates.** The MVP is due on 30.11 with the demo on 01.12, not on 17.11 as in the first syllabus. My plan on the wiki is updated.
+6. **Domain model simplified.** A pattern is not its own entity: the patterns of a craft type are the allowed values of its "Patterns" field. A craft type has no approval status: wrong or duplicate types are handled by the similar name warning and by reports. Area (m²) is not in the unit list, because no craft type uses it yet.
+7. **Moodle dates.** The MVP is due on 30.11 with the demo on 01.12, not on 17.11 as in the first syllabus. My plan on the wiki is updated.
 
 ## 3. Design documents
 
@@ -52,48 +53,49 @@ The full SRS with all functional and non-functional requirements and their MoSCo
 
 | ID | Requirement | Status | Code | Test | Deployed |
 | --- | --- | --- | --- | --- | --- |
-| FR-1.1 | Register with username, e-mail, password | Completed | [views.signup](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py) | `test_sign_up_logs_the_user_in` | [/signup/](https://local-art-archive.onrender.com/signup/) |
-| FR-1.2 | Log in and log out | Completed | Django auth, [base.html](https://github.com/bparlaker/cmpe-git-practice/blob/main/templates/base.html) | `test_logout_only_works_with_post` | [/accounts/login/](https://local-art-archive.onrender.com/accounts/login/) |
-| FR-1.3 | Profile page with entries and craft types | Completed | [views.profile](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py) | `test_hidden_entry_is_not_listed_anywhere` | [/users/admin/](https://local-art-archive.onrender.com/users/admin/) |
-| FR-2.1 | Category tree with 3 levels | Completed | [models.Category](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/models.py) | `test_browse_shows_entry_count` | [/browse/](https://local-art-archive.onrender.com/browse/) |
-| FR-2.2 | Predefined craft types (Kilim, Ebru, Çini, Miniature) | Completed | [load_initial_data](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/management/commands/load_initial_data.py) | `test_form_shows_only_kilim_fields` | [/entries/new/](https://local-art-archive.onrender.com/entries/new/) |
-| FR-2.3 | Users define new craft types | Completed | [views.define_craft_type](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py) | `test_define_craft_type_suggests_similar_name` | [/craft-types/new/](https://local-art-archive.onrender.com/craft-types/new/) |
-| FR-2.4 | Attribute definitions with data type, unit, values, required | Completed (changed, see 2.2) | [models.AttributeDefinition](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/models.py) | `test_measurement_field_needs_a_unit` | [/craft-types/new/](https://local-art-archive.onrender.com/craft-types/new/) |
-| FR-2.5 | Similar name suggestions (edit distance 2) | Partial: craft type names only, not attribute names | [similar.py](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/similar.py) | `test_typo_is_found` | [/craft-types/new/](https://local-art-archive.onrender.com/craft-types/new/) |
-| FR-3.1 | Add an entry through the craft type fields | Completed | [forms.EntryForm](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/forms.py) | `test_add_kilim_entry` | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
-| FR-3.2 | No extra fields in an entry | Completed | [forms.EntryForm](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/forms.py) | `test_form_shows_only_kilim_fields` | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
-| FR-3.3 | Measurements with units, base unit storage | Completed | [units.py](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/units.py) | `test_length_is_saved_in_cm` | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
-| FR-3.4 | Many colors and patterns | Completed | [models.CraftEntry](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/models.py) | `test_add_kilim_entry` | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
-| FR-3.5 | Structured background information | Completed | [load_initial_data](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/management/commands/load_initial_data.py) | `test_add_kilim_entry` | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
-| FR-3.6 | Only free text: the personal story | Completed, with one exception (see 2.2) | [models.CraftEntry](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/models.py) | `test_form_shows_only_kilim_fields` | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
-| FR-3.7 | Images with a caption | Partial: images are optional now (see 2.2) | [CraftEntry.caption](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/models.py) | `test_detail_page_shows_caption` | [/entries/1/](https://local-art-archive.onrender.com/entries/1/) |
-| FR-3.8 | Edit or delete only own entries | Completed | [views.edit_entry](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py) | `test_only_owner_can_edit_and_delete` | [/entries/1/edit/](https://local-art-archive.onrender.com/entries/1/edit/) |
-| FR-3.9 | Everyone sees the detail page | Completed | [views.entry_detail](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py) | `test_detail_page_shows_caption` | [/entries/1/](https://local-art-archive.onrender.com/entries/1/) |
-| FR-4.1 | Predefined tags | Completed | [load_initial_data](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/management/commands/load_initial_data.py) | `test_tag_suggestions` | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
-| FR-4.2 | Add a new tag | Completed | [EntryForm.clean](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/forms.py) | `test_tag_typo_asks_did_you_mean` | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
-| FR-4.3 | Tag suggestions and "Did you mean" | Completed | [tag_suggest.js](https://github.com/bparlaker/cmpe-git-practice/blob/main/static/js/tag_suggest.js) | `test_tag_typo_asks_did_you_mean` | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
-| FR-5.1 | Map pin or place search | Completed (place search is not covered by an automated test) | [map_picker.js](https://github.com/bparlaker/cmpe-git-practice/blob/main/static/js/map_picker.js) | `test_missing_pin_is_not_saved` | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
-| FR-5.2 | All entries on a map | Completed | [views.map_view](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py) | `test_map_has_a_pin_for_each_entry` | [/map/](https://local-art-archive.onrender.com/map/) |
-| FR-6.1 | Browse through the category tree | Completed | [views.browse](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py) | `test_browse_shows_entry_count` | [/browse/](https://local-art-archive.onrender.com/browse/) |
-| FR-6.2 | Filter by attribute values | Completed | [forms.FilterForm](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/forms.py) | `test_filter_by_length_works_across_units` | [/entries/?craft_type=1](https://local-art-archive.onrender.com/entries/?craft_type=1) |
-| FR-6.3 | Keyword search | Completed | [views.entry_list](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py) | `test_keyword_search` | [/entries/?q=kilim](https://local-art-archive.onrender.com/entries/?q=kilim) |
-| FR-7.1 | Report an entry, craft type or tag | Completed | [views.report_content](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py) | `test_same_user_cannot_report_twice` | [/report/entry/1/](https://local-art-archive.onrender.com/report/entry/1/) |
-| FR-7.2 | Reports only to the admin, nothing changes | Completed | [views.report_queue](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py) | `test_report_goes_only_to_admin_and_changes_nothing` | [/reports/ (admin)](https://local-art-archive.onrender.com/reports/) |
-| FR-7.3 | Admin edits, hides, deletes or dismisses | Completed | [views.resolve_report](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py) | `test_two_reports_on_the_same_entry_are_resolved_together` | [/reports/ (admin)](https://local-art-archive.onrender.com/reports/) |
-| FR-8.1 | Comments on entries | Completed (was a Could) | [views.add_comment](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py) | `CommentTests` (5 tests) | [/entries/1/#comments](https://local-art-archive.onrender.com/entries/1/#comments) |
+| FR-1.1 | Register with username, e-mail, password | Completed | [views.signup](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py#L49) | [test_sign_up_logs_the_user_in](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L50) | [/signup/](https://local-art-archive.onrender.com/signup/) |
+| FR-1.2 | Log in and log out | Completed | Django auth, [base.html](https://github.com/bparlaker/cmpe-git-practice/blob/main/templates/base.html) | [test_log_in_with_the_form](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L538), [test_logout_only_works_with_post](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L467) | [/accounts/login/](https://local-art-archive.onrender.com/accounts/login/) |
+| FR-1.3 | Profile page with entries and craft types | Completed | [views.profile](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py#L362) | [test_hidden_entry_is_not_listed_anywhere](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L431) | [/users/admin/](https://local-art-archive.onrender.com/users/admin/) |
+| FR-2.1 | Category tree with 3 levels | Completed | [models.Category](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/models.py#L18) | [test_browse_shows_entry_count](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L329) | [/browse/](https://local-art-archive.onrender.com/browse/) |
+| FR-2.2 | Predefined craft types (Kilim, Ebru, Çini, Miniature) | Completed | [load_initial_data](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/management/commands/load_initial_data.py#L119) | [test_form_shows_only_kilim_fields](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L139) | [/entries/new/](https://local-art-archive.onrender.com/entries/new/) |
+| FR-2.3 | Users define new craft types | Completed | [views.define_craft_type](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py#L218) | [test_define_craft_type_suggests_similar_name](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L203) | [/craft-types/new/](https://local-art-archive.onrender.com/craft-types/new/) |
+| FR-2.4 | Attribute definitions with data type, unit, values, required | Completed (changed, see 2.2) | [models.AttributeDefinition](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/models.py#L66) | [test_measurement_field_needs_a_unit](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L226) | [/craft-types/new/](https://local-art-archive.onrender.com/craft-types/new/) |
+| FR-2.5 | Similar name suggestions (edit distance 2) | Partial: craft type names only, not attribute names | [similar.py](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/similar.py#L38) | [test_typo_is_found](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L189) | [/craft-types/new/](https://local-art-archive.onrender.com/craft-types/new/) |
+| FR-3.1 | Add an entry through the craft type fields | Completed | [forms.EntryForm](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/forms.py#L71) | [test_add_kilim_entry](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L146) | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
+| FR-3.2 | No extra fields in an entry | Completed | [forms.EntryForm](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/forms.py#L71) | [test_form_shows_only_kilim_fields](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L139) | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
+| FR-3.3 | Measurements with units, base unit storage | Completed | [units.py](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/units.py#L40) | [test_length_is_saved_in_cm](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L37) | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
+| FR-3.4 | Many colors and patterns | Completed | [models.CraftEntry](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/models.py#L133) | [test_add_kilim_entry](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L146) | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
+| FR-3.5 | Structured background information | Completed | [load_initial_data](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/management/commands/load_initial_data.py#L119) | [test_add_kilim_entry](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L146) | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
+| FR-3.6 | Only free text: the personal story | Completed, with one exception (see 2.2) | [models.CraftEntry](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/models.py#L133) | [test_form_shows_only_kilim_fields](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L139) | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
+| FR-3.7 | Images with a caption | Partial: images are optional now (see 2.2) | [CraftEntry.caption](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/models.py#L191) | [test_detail_page_shows_caption](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L174) | [/entries/1/](https://local-art-archive.onrender.com/entries/1/) |
+| FR-3.8 | Edit or delete only own entries | Completed | [views.edit_entry](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py#L127) | [test_only_owner_can_edit_and_delete](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L277) | [/entries/1/edit/](https://local-art-archive.onrender.com/entries/1/edit/) |
+| FR-3.9 | Everyone sees the detail page | Completed | [views.entry_detail](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py#L160) | [test_detail_page_shows_caption](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L174) | [/entries/1/](https://local-art-archive.onrender.com/entries/1/) |
+| FR-4.1 | Predefined tags | Completed | [load_initial_data](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/management/commands/load_initial_data.py#L119) | [test_tag_suggestions](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L251) | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
+| FR-4.2 | Add a new tag | Completed | [EntryForm.clean](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/forms.py#L200) | [test_tag_typo_asks_did_you_mean](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L242) | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
+| FR-4.3 | Tag suggestions and "Did you mean" | Completed | [tag_suggest.js](https://github.com/bparlaker/cmpe-git-practice/blob/main/static/js/tag_suggest.js#L1) | [test_tag_typo_asks_did_you_mean](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L242) | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
+| FR-5.1 | Map pin or place search | Partial: the map pin is tested, the place search only by hand | [map_picker.js](https://github.com/bparlaker/cmpe-git-practice/blob/main/static/js/map_picker.js#L1) | [test_missing_pin_is_not_saved](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L167) | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
+| FR-5.2 | All entries on a map | Completed | [views.map_view](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py#L347) | [test_map_has_a_pin_for_each_entry](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L445) | [/map/](https://local-art-archive.onrender.com/map/) |
+| FR-6.1 | Browse through the category tree | Completed | [views.browse](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py#L271) | [test_browse_shows_entry_count](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L329) | [/browse/](https://local-art-archive.onrender.com/browse/) |
+| FR-6.2 | Filter by attribute values | Completed | [forms.FilterForm](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/forms.py#L369) | [test_filter_by_length_works_across_units](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L256) | [/entries/?craft_type=1](https://local-art-archive.onrender.com/entries/?craft_type=1) |
+| FR-6.3 | Keyword search | Completed | [views.entry_list](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py#L288) | [test_keyword_search](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L424) | [/entries/?q=kilim](https://local-art-archive.onrender.com/entries/?q=kilim) |
+| FR-7.1 | Report an entry, craft type or tag | Completed | [views.report_content](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py#L400) | [test_same_user_cannot_report_twice](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L314) | [/report/entry/1/](https://local-art-archive.onrender.com/report/entry/1/) |
+| FR-7.2 | Reports only to the admin, nothing changes | Completed | [views.report_queue](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py#L436) | [test_report_goes_only_to_admin_and_changes_nothing](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L288) | [/reports/ (admin)](https://local-art-archive.onrender.com/reports/) |
+| FR-7.3 | Admin edits, hides, deletes or dismisses | Completed | [views.resolve_report](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py#L446) | [test_two_reports_on_the_same_entry_are_resolved_together](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L451) | [/reports/ (admin)](https://local-art-archive.onrender.com/reports/) |
+| FR-8.1 | Comments on entries | Completed (was a Could) | [views.add_comment](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/views.py#L182) | [CommentTests](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L336) (5 tests) | [/entries/1/#comments](https://local-art-archive.onrender.com/entries/1/#comments) |
 | NFR-1 | Deployed at a public URL | Completed | [render.yaml](https://github.com/bparlaker/cmpe-git-practice/blob/main/render.yaml) | - | https://local-art-archive.onrender.com |
 | NFR-2 | Works on desktop and mobile | Partial: checked at phone size (390 px) with Playwright; real phones in the user tests | [style.css](https://github.com/bparlaker/cmpe-git-practice/blob/main/static/css/style.css) | user tests | [/](https://local-art-archive.onrender.com/) |
-| NFR-3 | Passwords hashed | Completed (Django's default password hasher, no own test) | Django auth | - | [/signup/](https://local-art-archive.onrender.com/signup/) |
-| NFR-4 | Images JPG or PNG, max 5 MB | Completed (the size limit has no own test) | [EntryForm.clean_images](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/forms.py) | `test_wrong_image_type_is_refused` | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
+| NFR-3 | Passwords hashed | Completed (Django's default PBKDF2 hasher) | Django auth | [test_password_is_stored_hashed](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L551) | [/signup/](https://local-art-archive.onrender.com/signup/) |
+| NFR-4 | Images JPG or PNG, max 5 MB | Completed | [EntryForm.clean_images](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/forms.py#L190) | [test_wrong_image_type_is_refused](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L415), [test_too_big_image_is_refused](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L559) | [/entries/new/1/](https://local-art-archive.onrender.com/entries/new/1/) |
 | NFR-5 | Runs with Docker by following the README | Partial: files are ready, not yet tried on a clean machine | [docker-compose.yml](https://github.com/bparlaker/cmpe-git-practice/blob/main/docker-compose.yml) | - | - |
 | NFR-6 | 95% of page loads under 3 seconds | Completed for a warm server (see 6.2); the first page after the free server sleeps takes about a minute | - | measured in the browser, 29.11 | [/](https://local-art-archive.onrender.com/) |
-| NFR-7 | Automated tests for core features | Completed (44 tests, GitHub Actions) | [tests.yml](https://github.com/bparlaker/cmpe-git-practice/blob/main/.github/workflows/tests.yml) | [tests.py](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py) | - |
-| NFR-8 | Structured data, JSON export | Completed | [CraftEntry.to_dict](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/models.py) | `test_json_export` | [/export.json](https://local-art-archive.onrender.com/export.json) |
+| NFR-7 | Automated tests for core features | Completed (48 tests, GitHub Actions) | [tests.yml](https://github.com/bparlaker/cmpe-git-practice/blob/main/.github/workflows/tests.yml) | [tests.py](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py) | - |
+| NFR-8 | Structured data, JSON export | Completed | [CraftEntry.to_dict](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/models.py#L164) | [test_json_export](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py#L323) | [/export.json](https://local-art-archive.onrender.com/export.json) |
 
 ## 5. API documentation
 
 - **Swagger UI:** https://local-art-archive.onrender.com/api/docs/
 - **OpenAPI schema:** https://local-art-archive.onrender.com/api/schema/
+- The Swagger page also shows the three examples below (entries, craft type, comment).
 - **Code:** [archive/api.py](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/api.py) and [archive/serializers.py](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/serializers.py)
 
 The example responses below come from my local run with the demo data, shortened with `...`. Everyone can read. Writing (comments) needs a login: the session of the website, or basic authentication with cURL. Lists come in pages of 20.
@@ -188,14 +190,18 @@ Without a login the answer is `403 Forbidden`. On a hidden entry it is `404 Not 
 
 ### 6.1 Unit tests
 
-- **What:** every user story of the prototype and the MVP, the units, the similar name check, reports, comments, hidden entries and the API. 44 tests in [archive/tests.py](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py).
+- **What:** every user story of the prototype and the MVP, the units, the similar name check, reports, comments, hidden entries and the API. 48 tests in [archive/tests.py](https://github.com/bparlaker/cmpe-git-practice/blob/main/archive/tests.py).
 - **How to run:** `python manage.py test -v 2`
 - **When:** GitHub Actions runs them on every push and pull request ([workflow](https://github.com/bparlaker/cmpe-git-practice/blob/main/.github/workflows/tests.yml), [runs](https://github.com/bparlaker/cmpe-git-practice/actions)).
-- **Not covered by unit tests:** the JavaScript (map pin, place search, tag suggestions while typing), the look on real phones, the photo size limit and page speed (NFR-6). These are checked by hand, by the measurement in 6.2 and in the user tests.
+- **Not covered by unit tests:** the JavaScript (map pin, place search, tag suggestions while typing), the look on real phones and page speed (NFR-6). These are checked by hand, by the measurement in 6.2 and in the user tests.
 
-Verbose output (29.11.2026):
+Verbose output (29.11.2026, `python manage.py test -v 2`):
 
 ```text
+test_log_in_with_the_form (AccountAndUploadTests) ... ok
+test_password_is_stored_hashed (AccountAndUploadTests) ... ok
+test_too_big_image_is_refused (AccountAndUploadTests) ... ok
+test_wrong_password_does_not_log_in (AccountAndUploadTests) ... ok
 test_api_cannot_change_entries (ApiTests) ... ok
 test_comment_needs_login (ApiTests) ... ok
 test_craft_type_has_its_fields (ApiTests) ... ok
@@ -240,7 +246,7 @@ test_typo_is_found (SimilarNameTests) ... ok
 test_back_from_base_unit (UnitTests) ... ok
 test_length_is_saved_in_cm (UnitTests) ... ok
 test_weight_is_saved_in_grams (UnitTests) ... ok
-Ran 44 tests in 3.239s
+Ran 48 tests in 4.166s
 OK
 ```
 
@@ -316,7 +322,7 @@ This section is updated after the demo on 01.12 with the feedback, and submitted
 - **Main contributions:**
     - Requirements, use cases, domain model, mockups and plan on the wiki (Milestone 1).
     - The Django app: data model, dynamic entry form, units, similar names, tags, map, search and filters, reports and moderation, comments, JSON export and the REST API.
-    - 44 unit tests and the GitHub Actions workflow.
+    - 48 unit tests and the GitHub Actions workflow.
     - Docker, Render blueprint and build script.
 - **API contribution:** `GET /api/craft-types/{id}/` (section 5.2). It returns a craft type with all its field definitions, so another program can build the same dynamic form as the website. Example call: `curl https://local-art-archive.onrender.com/api/craft-types/1/`.
 - **Code-related significant issues:**
@@ -332,5 +338,9 @@ This section is updated after the demo on 01.12 with the feedback, and submitted
     - #43 Phone layout fixes
     - #44 MVP report, design and user test protocol
     - #45 No new Render deploy for documentation changes
-    - I am the only developer, so I review my own pull requests: I read the diff and wait for the GitHub Actions check before I merge. There were no merge conflicts, because every branch was merged before the next one started.
+    - #46 Page speed measurement in the MVP report
+    - #47 Tests for login, password hashing and the photo size limit
+    - #48 Example requests and answers on the Swagger page
+    - #49 Report with links to the code and the tests, design changes 6 to 8
+    - I am the only developer, so I review my own pull requests: I read the diff and wait for the GitHub Actions check before I merge. There were no merge conflicts, because the branches changed different files.
 - **Additional information:** until 28.11 I committed directly to `main`. From 29.11 every change goes through a feature branch and a pull request, as the syllabus asks.
