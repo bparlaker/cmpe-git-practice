@@ -71,7 +71,14 @@ def choose_craft_type(request):
     I show the tree as Domain > Family > Craft Type so it matches the wiki.
     """
     domains = Category.objects.filter(parent=None).prefetch_related("children__craft_types")
-    return render(request, "archive/choose_type.html", {"domains": domains})
+    # I only show families that have craft types. Empty families made the
+    # page long on a phone and the user had to scroll past "No craft types yet".
+    tree = []
+    for domain in domains:
+        families = [family for family in domain.children.all() if family.craft_types.all()]
+        if families:
+            tree.append((domain, families))
+    return render(request, "archive/choose_type.html", {"tree": tree})
 
 
 def save_entry(form, entry, user):

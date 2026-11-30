@@ -588,3 +588,26 @@ class MapTests(TestCase):
         # allow the browser to send at least the site address.
         response = self.client.get(reverse("map"))
         self.assertEqual(response["Referrer-Policy"], "strict-origin-when-cross-origin")
+
+
+class PhoneLayoutTests(KilimTestData):
+    """The small fixes after the walkthrough on a phone-sized screen (docs/user-tests.md)."""
+
+    def test_menu_button_has_a_label(self):
+        self.assertContains(self.client.get(reverse("home")), 'aria-label="Open the menu"')
+
+    def test_families_without_craft_types_are_hidden(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("choose_craft_type"))
+        self.assertContains(response, "Kilim")
+        self.assertNotContains(response, "No craft types yet")
+
+    def test_search_opens_at_the_results(self):
+        response = self.client.get(reverse("entry_list"))
+        self.assertContains(response, 'action="#results"')
+        self.assertContains(response, 'id="results"')
+
+    def test_fields_come_before_comments(self):
+        entry = self.add_kilim()
+        html = self.client.get(entry.get_absolute_url()).content.decode()
+        self.assertLess(html.index("Attributes"), html.index('id="comments"'))

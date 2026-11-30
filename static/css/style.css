@@ -84,6 +84,17 @@
     columns: 1;
   }
 
+  /* Bigger boxes and more space, so a finger hits the right option. */
+  .choice-list input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+  }
+
+  .choice-list label {
+    padding: 4px 0;
+  }
+
   .map-box {
     height: 300px;
   }
