@@ -580,3 +580,11 @@ class PhotoStorageTests(KilimTestData):
 
     def test_unknown_photo_gives_404(self):
         self.assertEqual(self.client.get("/media/entries/nothing.jpg").status_code, 404)
+
+
+class MapTests(TestCase):
+    def test_pages_send_the_site_as_referer(self):
+        # OpenStreetMap blocks map tiles without a Referer, so the pages must
+        # allow the browser to send at least the site address.
+        response = self.client.get(reverse("map"))
+        self.assertEqual(response["Referrer-Policy"], "strict-origin-when-cross-origin")
