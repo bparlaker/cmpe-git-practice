@@ -87,20 +87,20 @@ In "how I validated" I check two things: is it correct (verification), and is it
 
 ### 9. Documentation and the milestone report
 
-- **What the AI helped with:** README, User Manual and System Manual on the wiki, `docs/`, the milestone report and this file.
+- **What the AI helped with:** README, the System Manual on the wiki, `docs/`, the milestone report and this file. The User Manual is planned for the final release.
 - **Reliance:** major generation.
 - **How I validated it:** I asked Claude to explain how it wrote the report, and I read it against the milestone instructions on Moodle before the submission. The links in the report point to real lines in the code and real tests.
 - **What I modified and why:** the same style rules as in part 1. For this file I asked for a short, plain list of what the AI did and what I did.
 
 ### 10. Demo video
 
-- **What the AI helped with:** a screen recording of the live site with captions, made with an automated browser (Playwright).
+- **What the AI helped with:** a screen recording with captions, made with an automated browser (Playwright) on a local run of the site with the demo data.
 - **Reliance:** major generation.
 - **How I validated it:** I watched it before I added it to the GitHub release myself.
 
 ### 11. Presentations and exam preparation
 
-- **What the AI helped with:** speaking notes for the class presentations and the MVP demo, and study material for the midterm.
+- **What the AI helped with:** speaking notes for the class presentations, the MVP demo script and scenario, and study material for the midterm. The feedback from the demo comes from my own notes in class.
 - **Reliance:** partial generation. I gave the presentations and answer the questions myself.
 
 ## Where things come from
