@@ -10,6 +10,7 @@ from .models import (
     CraftType,
     EntryImage,
     EntryPart,
+    Favorite,
     Material,
     Report,
     Story,
@@ -67,6 +68,7 @@ class StoryAdmin(admin.ModelAdmin):
     search_fields = ["text"]
 
 
+admin.site.register(Favorite)
 admin.site.register(Material)
 admin.site.register(Technique)
 

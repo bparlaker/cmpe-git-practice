@@ -893,3 +893,68 @@ class FinalPartTwoTests(KilimTestData):
         self.client.force_login(self.user)
         response = self.client.get(reverse("add_entry", args=[self.kilim.id]))
         self.assertContains(response, "--swatch: #b22222")
+
+
+class DemoDataCommandTests(KilimTestData):
+    """update_demo_data runs on every deploy, so it must be careful and repeatable."""
+
+    def test_meter_values_have_no_floating_point_noise(self):
+        self.assertEqual(to_base(1.1, "m"), 110)
+        self.assertEqual(to_base(1.05, "m"), 105)
+
+    def test_command_updates_only_demo_entries_and_only_once(self):
+        admin = User.objects.create_user("admin", "a@example.com", "pass12345!")
+        User.objects.create_user("mehmet", "m@example.com", "pass12345!")
+        old = (
+            "My grandmother wove this kilim for her dowry in the 1960s. She dyed the wool herself with madder root "
+            "and indigo. It was in our living room for forty years."
+        )
+        demo = self.add_kilim(user=admin, personal_story=old)
+        # The same title, but from a real user: it must not change.
+        real = self.add_kilim(user=self.user, personal_story=old)
+
+        call_command("update_demo_data", verbosity=0)
+        call_command("update_demo_data", verbosity=0)
+
+        demo.refresh_from_db()
+        real.refresh_from_db()
+        self.assertIn("one winter on the loom", demo.personal_story)
+        self.assertEqual(real.personal_story, old)
+        self.assertTrue(demo.has_parts)
+        self.assertEqual(demo.parts.count(), 2)
+        # Run twice, but mehmet's story is there only once.
+        self.assertEqual(demo.stories.filter(author__username="mehmet").count(), 1)
+
+    def test_command_keeps_a_story_edited_on_the_site(self):
+        admin = User.objects.create_user("admin", "a@example.com", "pass12345!")
+        demo = self.add_kilim(user=admin, personal_story="My own new text.")
+        call_command("update_demo_data", verbosity=0)
+        demo.refresh_from_db()
+        self.assertEqual(demo.personal_story, "My own new text.")
+
+
+class FavoriteTests(KilimTestData):
+    def test_save_and_unsave_an_entry(self):
+        entry = self.add_kilim()
+        other = User.objects.create_user("ayse", "a@example.com", "pass12345!")
+        self.client.force_login(other)
+        self.client.post(reverse("toggle_favorite", args=[entry.id]))
+        self.assertTrue(entry.favorites.filter(user=other).exists())
+        self.assertContains(self.client.get(reverse("profile", args=["ayse"])), entry.get_absolute_url())
+        self.client.post(reverse("toggle_favorite", args=[entry.id]))
+        self.assertFalse(entry.favorites.exists())
+
+    def test_saved_entries_are_private(self):
+        entry = self.add_kilim()
+        other = User.objects.create_user("ayse", "a@example.com", "pass12345!")
+        self.client.force_login(other)
+        self.client.post(reverse("toggle_favorite", args=[entry.id]))
+        self.client.force_login(self.user)
+        self.assertNotContains(self.client.get(reverse("profile", args=["ayse"])), "Saved entries")
+
+    def test_saving_needs_login_and_post(self):
+        entry = self.add_kilim()
+        self.client.logout()
+        self.assertEqual(self.client.post(reverse("toggle_favorite", args=[entry.id])).status_code, 302)
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(reverse("toggle_favorite", args=[entry.id])).status_code, 405)

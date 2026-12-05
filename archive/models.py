@@ -364,6 +364,24 @@ class Story(models.Model):
         return f"{self.author} on {self.entry}"
 
 
+class Favorite(models.Model):
+    """
+    An entry a user saved to find it again (idea from the other demos). Only
+    the user sees their own saved entries, on their profile.
+    """
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="favorites")
+    entry = models.ForeignKey(CraftEntry, on_delete=models.CASCADE, related_name="favorites")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [models.UniqueConstraint(fields=["user", "entry"], name="one_favorite_per_user_and_entry")]
+
+    def __str__(self):
+        return f"{self.user} saved {self.entry}"
+
+
 class EntryImage(models.Model):
     entry = models.ForeignKey(CraftEntry, on_delete=models.CASCADE, related_name="images")
     image = models.ImageField(upload_to="entries/")
