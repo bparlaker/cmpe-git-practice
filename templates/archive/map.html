@@ -1,35 +1,47 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Map{% endblock %}
 {% block extra_head %}
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 {% endblock %}
 {% block content %}
-<h1 class="h3">Map of all entries</h1>
-<p class="text-muted">Click on a pin to open the entry.</p>
-<div id="all-map" class="map-box big-map"></div>
+<div class="section-title mb-3">
+  <div>
+    <h1 class="h2 mb-1">Map of all entries</h1>
+    <p class="text-muted mb-0">Every pin is the place where a craft was made. Click a pin to open the entry.</p>
+  </div>
+  <a class="btn btn-outline-primary btn-sm" href="{% url 'entry_list' %}"><i class="bi bi-search me-1"></i>Search instead</a>
+</div>
+<div id="all-map" class="map-box big-map shadow-sm"></div>
 {# Django writes the list of points as JSON in a safe way with json_script. #}
 {{ points|json_script:"points-data" }}
 {% endblock %}
 {% block scripts %}
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="{% static 'js/tiles.js' %}"></script>
   <script>
     const points = JSON.parse(document.getElementById("points-data").textContent);
     const allMap = L.map("all-map").setView([39.0, 35.0], 6);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap contributors",
-    }).addTo(allMap);
+    addBaseTiles(allMap);
 
+    const bounds = [];
     points.forEach(function (p) {
       // I build the popup with DOM elements instead of an HTML string, so a
       // title with special characters cannot break the page.
-      const box = document.createElement("div");
+      const popup = document.createElement("div");
       const link = document.createElement("a");
       link.href = p.url;
       link.textContent = p.title;
-      box.appendChild(link);
-      box.appendChild(document.createElement("br"));
-      box.appendChild(document.createTextNode(p.type));
-      L.marker([p.lat, p.lng]).addTo(allMap).bindPopup(box);
+      link.className = "fw-semibold";
+      popup.appendChild(link);
+      popup.appendChild(document.createElement("br"));
+      popup.appendChild(document.createTextNode(p.type));
+      L.marker([p.lat, p.lng]).addTo(allMap).bindPopup(popup);
+      bounds.push([p.lat, p.lng]);
     });
+    // Show all pins at once.
+    if (bounds.length > 1) {
+      allMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 9 });
+    }
   </script>
 {% endblock %}

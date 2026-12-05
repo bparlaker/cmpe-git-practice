@@ -1,17 +1,19 @@
-{# A small card for one entry. Used on the home page and in lists. #}
+{# A card for one entry. Used on the home page, in the search results and on profiles. #}
 <div class="col-sm-6 col-lg-4 mb-4">
-  <div class="card h-100">
+  <article class="entry-card h-100 position-relative">
     {% with image=entry.images.first %}
       {% if image %}
-        <img src="{{ image.image.url }}" class="card-img-top entry-thumb" alt="{{ entry.title }}">
+        <img src="{{ image.image.url }}" class="entry-thumb" alt="{{ image.alt_text|default:entry.title }}" loading="lazy">
       {% else %}
-        <div class="entry-thumb no-photo">no photo</div>
+        <div class="no-photo"><i class="bi bi-image me-1"></i> no photo yet</div>
       {% endif %}
     {% endwith %}
-    <div class="card-body">
-      <h2 class="h6 card-title"><a href="{{ entry.get_absolute_url }}">{{ entry.title }}</a></h2>
-      <p class="small text-muted mb-1">{{ entry.craft_type.name }}{% if entry.place_name %} · {{ entry.place_name }}{% endif %}</p>
-      <p class="small mb-0">{{ entry.caption }}</p>
+    <span class="type-badge">{{ entry.craft_type.name }}</span>
+    <div class="p-3">
+      <h3 class="h6 card-title mb-1" style="font-family: Inter, sans-serif; font-weight: 600;"><a href="{{ entry.get_absolute_url }}">{{ entry.title }}</a></h3>
+      {% if entry.place_name %}<p class="small text-muted mb-2"><i class="bi bi-geo-alt"></i> {{ entry.place_name }}</p>{% endif %}
+      <p class="small mb-2">{{ entry.caption }}</p>
+      <div>{% for color in entry.colors.all %}<span class="color-dot" style="background: {{ color.hex_code }}" title="{{ color.name }}"></span>{% endfor %}</div>
     </div>
-  </div>
+  </article>
 </div>

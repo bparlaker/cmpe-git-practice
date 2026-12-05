@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Reports{% endblock %}
 {% block content %}
-<h1 class="h3">Open reports</h1>
+<h1 class="h2">Open reports</h1>
 <p class="text-muted">Only the admin sees this page. Oldest reports are on top.</p>
 
 {% for report in reports %}
-  <div class="border rounded p-3 mb-3">
+  <div class="panel mb-3">
     <div class="small text-muted">{{ report.created_at|date:"d M Y H:i" }} · from {{ report.reporter.username }}</div>
     <div class="fw-semibold">
       {{ report.target_kind|capfirst }}:
@@ -15,7 +15,8 @@
         {{ report.target }}
       {% endif %}
     </div>
-    <div class="mb-2">Reason: {{ report.get_reason_display }}</div>
+    <div class="mb-1">Reason: {{ report.get_reason_display }}</div>
+    {% if report.details %}<blockquote class="border-start border-3 ps-2 mb-2 small">{{ report.details|linebreaksbr }}</blockquote>{% endif %}
 
     {# Each button sends the chosen action to resolve_report. #}
     <form method="post" action="{% url 'resolve_report' report.id %}" class="d-flex gap-2 flex-wrap">
