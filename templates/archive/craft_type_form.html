@@ -2,11 +2,22 @@
 {% load static %}
 {% block title %}Define a craft type{% endblock %}
 {% block content %}
-<h1 class="h3">Define a new craft type</h1>
+<h1 class="h2 mb-1">Define a new craft type</h1>
 <p class="text-muted">The fields you define here are the fields everyone fills in for this craft type.
 They are defined once, here, and never added to a single entry.</p>
 
-<form method="post" novalidate>
+{# Demo feedback: it should be clear what counts as a craft here. #}
+<div class="panel mb-4 craft-help">
+  <h2 class="h6 mb-2"><i class="bi bi-info-circle me-1"></i>What counts as a craft here?</h2>
+  <ul class="small mb-0">
+    <li>An object made by hand (or with simple tools) in a tradition of a place or a community: a kilim, a tile, a copper pot, a carved spoon, a coin die, a knife.</li>
+    <li>A <strong>craft type</strong> is a kind of object that many entries share, not one object. "Kilim" is a type, "my grandmother's kilim" is an entry.</li>
+    <li>Use fields that can be measured or chosen from a list (sizes, materials, techniques, motifs). The only free text of an entry is its story.</li>
+    <li>If an existing type fits, use it. The name box warns you when a similar type already exists.</li>
+  </ul>
+</div>
+
+<form method="post" novalidate class="panel mb-4">
   {% csrf_token %}
   <div class="row">
     <div class="col-md-6">
@@ -51,7 +62,7 @@ They are defined once, here, and never added to a single entry.</p>
     </table>
   </div>
 
-  <button class="btn btn-primary" type="submit">Save craft type</button>
+  <button class="btn btn-accent" type="submit"><i class="bi bi-check2 me-1"></i>Save craft type</button>
 </form>
 {% endblock %}
 {% block scripts %}

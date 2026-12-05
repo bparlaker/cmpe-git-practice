@@ -401,6 +401,28 @@ details > summary::-webkit-details-marker { display: none; }
 .map-toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
 .map-toolbar .input-group { flex: 1 1 320px; }
 
+/* The entry page: photo and story on the left, the facts (attributes, tags,
+   map) on the right. On a phone the facts come right after the photo, because
+   the structured data is the main point of an entry, not the last thing. */
+.entry-layout {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "photo" "facts" "story" "comments";
+}
+.area-photo { grid-area: photo; }
+.area-facts { grid-area: facts; align-self: start; }
+.area-story { grid-area: story; }
+.area-comments { grid-area: comments; }
+.area-story > :first-child { margin-top: 0 !important; }
+@media (min-width: 992px) {
+  .entry-layout {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: "photo facts" "story facts" "comments facts";
+  }
+}
+
 /* ---------- Phone screens (issue #35) ---------- */
 
 /* On the craft type form the table can scroll sideways, so the inputs

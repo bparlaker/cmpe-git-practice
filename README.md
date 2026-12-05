@@ -49,7 +49,7 @@ A website for sharing and discovering **local and traditional art** (kilim, ebru
 - **Work items:** [Milestones](https://github.com/bparlaker/cmpe-git-practice/milestones), [Issues](https://github.com/bparlaker/cmpe-git-practice/issues) and [Pull requests](https://github.com/bparlaker/cmpe-git-practice/pulls?q=is%3Apr)
 - **User tests:** [docs/user-tests.md](docs/user-tests.md)
 
-**Stack:** Python 3.12, Django 5.2, Django REST framework, PostgreSQL (SQLite on my laptop), Bootstrap 5 and Bootstrap Icons, Leaflet with CARTO and OpenStreetMap tiles, Nominatim, Docker, Render, GitHub Actions
+**Stack:** Python 3.12, Django 5.2, Django REST framework, PostgreSQL (SQLite on my laptop), Bootstrap 5 and Bootstrap Icons, Leaflet with Esri and OpenStreetMap tiles, Nominatim, Docker, Render, GitHub Actions
 
 ### Run the project
 

@@ -200,6 +200,7 @@ class Command(BaseCommand):
                 value.save(update_fields=["number"])
                 changed.append(f"rounded value {value.id}")
 
-        self.stdout.write(self.style.SUCCESS(f"Demo data updated ({len(changed)} changes)."))
-        for line in changed:
-            self.stdout.write(f"  {line}")
+        if options["verbosity"] > 0:
+            self.stdout.write(self.style.SUCCESS(f"Demo data updated ({len(changed)} changes)."))
+            for line in changed:
+                self.stdout.write(f"  {line}")

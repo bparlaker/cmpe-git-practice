@@ -267,7 +267,8 @@ class EntryForm(forms.Form):
         for v in entry.values.all():
             name = f"attr_{v.definition_id}"
             if v.definition.data_type == AttributeDefinition.MEASUREMENT:
-                self.initial[name] = from_base(v.number, v.definition.unit)
+                # "105" instead of "105.0" in the box.
+                self.initial[name] = f"{from_base(v.number, v.definition.unit):g}"
                 self.initial[name + "_unit"] = v.definition.unit
             elif v.definition.data_type == AttributeDefinition.MULTIPLE:
                 self.initial[name] = v.multiple_values()
@@ -374,12 +375,12 @@ class PartForm(forms.ModelForm):
     materials_text = forms.CharField(
         required=False,
         label="Materials",
-        widget=forms.TextInput(attrs={"placeholder": "wool, cotton", "list": "material-names"}),
+        widget=forms.TextInput(attrs={"placeholder": "for example: wool, cotton", "list": "material-names"}),
     )
     techniques_text = forms.CharField(
         required=False,
         label="Techniques",
-        widget=forms.TextInput(attrs={"placeholder": "slit tapestry", "list": "technique-names"}),
+        widget=forms.TextInput(attrs={"placeholder": "for example: slit tapestry", "list": "technique-names"}),
     )
     colors = forms.ModelMultipleChoiceField(
         queryset=Color.objects.all(), widget=ColorCheckboxes, required=False
@@ -390,7 +391,7 @@ class PartForm(forms.ModelForm):
         fields = ["name", "piece_count", "patterns"]
         widgets = {
             "name": forms.TextInput(attrs={"placeholder": "For example: cushion cover"}),
-            "patterns": forms.TextInput(attrs={"placeholder": "elibelinde, kurt ağzı"}),
+            "patterns": forms.TextInput(attrs={"placeholder": "for example: elibelinde, kurt ağzı"}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -400,7 +401,8 @@ class PartForm(forms.ModelForm):
         if self.instance.pk:
             # The saved numbers are in cm, so the form shows them in cm.
             for name in ["width", "length", "depth", "diameter"]:
-                self.initial[name] = getattr(self.instance, name)
+                value = getattr(self.instance, name)
+                self.initial[name] = f"{value:g}" if value is not None else None
             self.initial["materials_text"] = ", ".join(m.name for m in self.instance.materials.all())
             self.initial["techniques_text"] = ", ".join(t.name for t in self.instance.techniques.all())
             self.initial["colors"] = list(self.instance.colors.all())
@@ -608,7 +610,7 @@ class ReportForm(forms.Form):
             attrs={
                 "rows": 3,
                 "maxlength": 500,
-                "placeholder": "For example: the story says the maker is the grandmother, but the Maker field says workshop.",
+                "placeholder": "For example: the story says the maker is the grandmother, but Made by says a workshop.",
             }
         ),
     )

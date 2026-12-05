@@ -36,7 +36,7 @@
       {# The report goes only to the admin (UC-09). #}
       <a class="btn btn-outline-secondary btn-sm" href="{% url 'report_content' 'entry' entry.id %}"><i class="bi bi-flag me-1"></i>Report</a>
     {% endif %}
-    {% if user.is_authenticated %}
+    {% if user.is_authenticated and user != entry.owner %}
       <form method="post" action="{% url 'toggle_favorite' entry.id %}">
         {% csrf_token %}
         {% if is_saved %}
@@ -50,8 +50,9 @@
   </div>
 </div>
 
-<div class="row g-4">
-  <div class="col-lg-7">
+{# A grid with named areas: on a computer the facts are on the right, on a phone they come right after the photo (style.css, .entry-layout). #}
+<div class="entry-layout">
+  <div class="area-photo">
     {% with images=entry.images.all %}
       {% if images %}
         {# The first photo is big. A click opens it in a window where it can be zoomed. #}
@@ -74,20 +75,9 @@
     {% endwith %}
     {# The caption with the key attributes (FR-3.7) #}
     <p class="caption-line"><i class="bi bi-rulers me-1"></i>{{ entry.caption }}</p>
+  </div>
 
-    {% if entry.video_url %}
-      <div class="panel mt-4">
-        <h2 class="h5 mb-3"><i class="bi bi-camera-video me-2"></i>Video</h2>
-        {% if entry.video_embed_url %}
-          <div class="ratio ratio-16x9 rounded-3 overflow-hidden">
-            <iframe src="{{ entry.video_embed_url }}" title="Video of {{ entry.title }}" loading="lazy"
-                    allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
-          </div>
-        {% else %}
-          <a href="{{ entry.video_url }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-1"></i>Watch the video</a>
-        {% endif %}
-      </div>
-    {% endif %}
+  <div class="area-story">
 
     {% if parts %}
       <div class="panel mt-4" id="parts">
@@ -117,6 +107,20 @@
         <h2 class="h5 mb-3"><i class="bi bi-book me-2"></i>The story</h2>
         <div class="story">{{ entry.personal_story|linebreaksbr }}</div>
         <p class="small text-muted mt-2 mb-0">Told by <a href="{% url 'profile' entry.owner.username %}">{{ entry.owner.username }}</a>, who added this object.</p>
+      </div>
+    {% endif %}
+
+    {% if entry.video_url %}
+      <div class="panel mt-4">
+        <h2 class="h5 mb-3"><i class="bi bi-camera-video me-2"></i>Video</h2>
+        {% if entry.video_embed_url %}
+          <div class="ratio ratio-16x9 rounded-3 overflow-hidden">
+            <iframe src="{{ entry.video_embed_url }}" title="Video of {{ entry.title }}" loading="lazy"
+                    allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
+          </div>
+        {% else %}
+          <a href="{{ entry.video_url }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-1"></i>Watch the video</a>
+        {% endif %}
       </div>
     {% endif %}
 
@@ -152,7 +156,7 @@
     </div>
   </div>
 
-  <div class="col-lg-5">
+  <div class="area-facts">
     <div class="panel mb-4">
       <h2 class="h5">Attributes</h2>
       <table class="table table-sm attr-table mb-0">
@@ -208,7 +212,7 @@
   </div>
 
   {# The comments come after the fields and the map, also on a phone. #}
-  <div class="col-lg-7">
+  <div class="area-comments">
     {# Comments (FR-8.1). The id lets me jump here with "#comments". #}
     <h2 class="h5 mt-2" id="comments">Comments ({{ comments|length }})</h2>
     {% for comment in comments %}

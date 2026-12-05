@@ -501,10 +501,12 @@ class ApiTests(KilimTestData):
         self.client.logout()
         url = f"/api/entries/{entry.id}/comments/"
         self.assertEqual(self.client.post(url, {"text": "nice"}).status_code, 403)
-        self.client.force_login(self.user)
+        # Another user, because nobody comments on their own entry.
+        other = User.objects.create_user("ayse", "a@example.com", "pass12345!")
+        self.client.force_login(other)
         response = self.client.post(url, {"text": "My aunt has the same one."})
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.json()["author"], "berker")
+        self.assertEqual(response.json()["author"], "ayse")
         self.assertEqual(len(self.client.get(url).json()["results"]), 1)
 
     def test_api_cannot_change_entries(self):
@@ -958,3 +960,76 @@ class FavoriteTests(KilimTestData):
         self.assertEqual(self.client.post(reverse("toggle_favorite", args=[entry.id])).status_code, 302)
         self.client.force_login(self.user)
         self.assertEqual(self.client.get(reverse("toggle_favorite", args=[entry.id])).status_code, 405)
+
+
+class FinalApiTests(KilimTestData):
+    """The API for the features after the MVP (final release API scenarios)."""
+
+    def test_api_area_and_measurement_filter(self):
+        self.add_kilim(title="Kayseri kilim")
+        self.add_kilim(title="Bergama kilim", place_name="Bergama", latitude="39.12", longitude="27.18")
+        length = self.kilim.attributes.get(name="Length").id
+        data = self.client.get(
+            "/api/entries/",
+            {"craft_type": self.kilim.id, "area": "38,34,39.5,36.5", f"min_{length}": "1.5", f"unit_{length}": "m"},
+        ).json()
+        self.assertEqual([e["title"] for e in data["results"]], ["Kayseri kilim"])
+        # 1.9 m is longer than the 180 cm kilim, so nothing is found.
+        data = self.client.get(
+            "/api/entries/", {"craft_type": self.kilim.id, f"min_{length}": "1.9", f"unit_{length}": "m"}
+        ).json()
+        self.assertEqual(data["count"], 0)
+
+    def test_api_place_and_choice_filter(self):
+        self.add_kilim(title="Kayseri kilim")
+        patterns = self.kilim.attributes.get(name="Patterns").id
+        self.assertEqual(self.client.get("/api/entries/", {"place": "kayseri"}).json()["count"], 1)
+        data = self.client.get("/api/entries/", {"craft_type": self.kilim.id, f"val_{patterns}": "elibelinde"}).json()
+        self.assertEqual(data["count"], 1)
+        data = self.client.get("/api/entries/", {"craft_type": self.kilim.id, f"val_{patterns}": "bereket"}).json()
+        self.assertEqual(data["count"], 0)
+
+    def test_api_wrong_area_is_an_error(self):
+        self.assertEqual(self.client.get("/api/entries/", {"area": "north"}).status_code, 400)
+
+    def test_api_unknown_color_finds_nothing(self):
+        self.add_kilim()
+        self.assertEqual(self.client.get("/api/entries/", {"color": "purple"}).json()["count"], 0)
+        self.assertEqual(self.client.get("/api/entries/", {"color": "red"}).json()["count"], 1)
+
+    def test_api_story(self):
+        entry = self.add_kilim()
+        url = f"/api/entries/{entry.id}/stories/"
+        text = "My grandmother in Sivas had a kilim with the same motif."
+        # The owner cannot add a story to their own entry.
+        self.assertEqual(self.client.post(url, {"text": text}).status_code, 403)
+        other = User.objects.create_user("ayse", "a@example.com", "pass12345!")
+        self.client.force_login(other)
+        self.assertEqual(self.client.post(url, {"text": "too short"}).status_code, 400)
+        response = self.client.post(url, {"text": text})
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["author"], "ayse")
+        self.assertEqual(self.client.get(f"/api/entries/{entry.id}/").json()["stories"][0]["text"], text)
+
+    def test_api_owner_cannot_comment(self):
+        entry = self.add_kilim()
+        response = self.client.post(f"/api/entries/{entry.id}/comments/", {"text": "My own kilim."})
+        self.assertEqual(response.status_code, 403)
+
+    def test_api_save_and_list_saved(self):
+        entry = self.add_kilim()
+        url = f"/api/entries/{entry.id}/save/"
+        self.client.logout()
+        self.assertEqual(self.client.post(url).status_code, 403)
+        other = User.objects.create_user("ayse", "a@example.com", "pass12345!")
+        self.client.force_login(other)
+        self.assertEqual(self.client.post(url).status_code, 201)
+        self.assertEqual(self.client.post(url).json(), {"entry": entry.id, "saved": True, "saved_count": 1})
+        self.assertEqual(self.client.get("/api/saved/").json()["results"][0]["id"], entry.id)
+        self.assertEqual(self.client.delete(url).json()["saved"], False)
+        self.assertEqual(self.client.get("/api/saved/").json()["count"], 0)
+
+    def test_new_endpoints_are_in_the_api_docs(self):
+        schema = self.client.get("/api/schema/").content
+        for path in [b"/api/entries/{id}/stories/", b"/api/entries/{id}/save/", b"/api/saved/", b"area"]:
+            self.assertIn(path, schema)

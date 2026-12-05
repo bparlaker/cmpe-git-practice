@@ -5,7 +5,7 @@ comes in, for example a new comment).
 
 from rest_framework import serializers
 
-from .models import AttributeDefinition, Category, Comment, CraftEntry, CraftType, Tag
+from .models import AttributeDefinition, Category, Comment, CraftEntry, CraftType, Story, Tag
 
 
 class AttributeDefinitionSerializer(serializers.ModelSerializer):
@@ -163,3 +163,31 @@ class CraftEntrySerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         path = entry.get_absolute_url()
         return request.build_absolute_uri(path) if request else path
+
+
+class StorySerializer(serializers.ModelSerializer):
+    """A story of another user about an entry. Only the text comes from the user."""
+
+    author = serializers.StringRelatedField()
+
+    class Meta:
+        model = Story
+        fields = ["id", "author", "text", "created_at"]
+        read_only_fields = ["id", "author", "created_at"]
+
+    def validate_text(self, text):
+        # The same rules as the story form on the website.
+        text = text.strip()
+        if len(text) < 20:
+            raise serializers.ValidationError("A story needs at least 20 characters.")
+        if len(text) > 3000:
+            raise serializers.ValidationError("A story can have at most 3000 characters.")
+        return text
+
+
+class SavedSerializer(serializers.Serializer):
+    """The answer after saving an entry."""
+
+    entry = serializers.IntegerField()
+    saved = serializers.BooleanField()
+    saved_count = serializers.IntegerField()
