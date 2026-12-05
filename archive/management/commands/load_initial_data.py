@@ -36,6 +36,11 @@ COLORS = [
     ("gold", "#c9a227"),
 ]
 
+# Who made the object. After the demo I replaced the free "Maker" name with a
+# choice: a name is free text again, but who made it (and how) is what matters
+# for comparing crafts.
+MADE_BY = ["a family member", "a village weaver or maker", "a workshop or master", "a known artist", "unknown"]
+
 TAGS = ["dowry", "village", "workshop", "handmade", "natural dye", "anatolia", "family", "old"]
 
 KILIM_PATTERNS = [
@@ -73,7 +78,7 @@ CRAFT_TYPES = {
             ("Use", A.SINGLE, "", ["floor rug", "prayer rug", "wall hanging", "cushion", "bag", "cover"], False, False),
             ("Culture or community", A.SINGLE, "", ["Yoruk", "Turkmen", "Kurdish", "village workshop", "unknown"], False, False),
             ("Production period", A.PERIOD, "", [], False, False),
-            ("Maker", A.SHORT_TEXT, "", [], False, False),
+            ("Made by", A.SINGLE, "", MADE_BY, False, False),
             ("Condition", A.SINGLE, "", ["new", "good", "worn", "restored"], False, False),
         ],
     ),
@@ -86,7 +91,7 @@ CRAFT_TYPES = {
             ("Ebru style", A.SINGLE, "", ["battal", "gelgit", "taraklı", "şal", "hatip", "çiçekli"], True, True),
             ("Paper type", A.SINGLE, "", ["handmade paper", "factory paper", "fabric"], False, False),
             ("Production period", A.PERIOD, "", [], False, False),
-            ("Maker", A.SHORT_TEXT, "", [], False, False),
+            ("Made by", A.SINGLE, "", MADE_BY, False, False),
         ],
     ),
     "Çini": (
@@ -95,6 +100,9 @@ CRAFT_TYPES = {
         [
             ("Width", A.MEASUREMENT, "cm", [], True, True),
             ("Length", A.MEASUREMENT, "cm", [], True, True),
+            # More dimensions after the demo: tiles have a thickness, plates a diameter.
+            ("Thickness", A.MEASUREMENT, "mm", [], False, False),
+            ("Diameter", A.MEASUREMENT, "cm", [], False, False),
             ("Production center", A.SINGLE, "", ["İznik", "Kütahya", "Çanakkale", "other"], True, True),
             ("Motifs", A.MULTIPLE, "", ["tulip", "carnation", "hyacinth", "rumi", "hatayi", "saz leaf"], False, False),
             ("Glaze", A.SINGLE, "", ["underglaze", "overglaze", "unknown"], False, False),
@@ -110,7 +118,7 @@ CRAFT_TYPES = {
             ("Paint", A.MULTIPLE, "", ["gouache", "watercolor", "gold leaf", "ink"], False, True),
             ("Subject", A.SINGLE, "", ["portrait", "city view", "story scene", "nature"], False, False),
             ("Production period", A.PERIOD, "", [], False, False),
-            ("Artist", A.SHORT_TEXT, "", [], False, False),
+            ("Made by", A.SINGLE, "", ["a court painter (nakkaş)", "a known artist", "a workshop or master", "unknown"], False, False),
         ],
     ),
 }
