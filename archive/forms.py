@@ -26,6 +26,19 @@ def add_bootstrap_classes(form):
             widget.attrs["class"] = "form-control"
 
 
+class DecimalCommaField(forms.FloatField):
+    """
+    A number field that also accepts a comma: "1,5" is the same as "1.5".
+    In Turkey people write decimals with a comma, and in the user test a
+    comma made the whole search form invalid, so no filter was used at all.
+    """
+
+    def to_python(self, value):
+        if isinstance(value, str):
+            value = value.strip().replace(",", ".")
+        return super().to_python(value)
+
+
 class SignUpForm(UserCreationForm):
     """Django's own sign up form plus an e-mail field (FR-1.1)."""
 
@@ -128,7 +141,7 @@ class EntryForm(forms.Form):
         label = d.name
         if d.data_type == AttributeDefinition.MEASUREMENT:
             return {
-                name: forms.FloatField(label=label, required=d.required, min_value=0),
+                name: DecimalCommaField(label=label, required=d.required, min_value=0),
                 name + "_unit": forms.ChoiceField(
                     label=label + " unit",
                     choices=[(u, u) for u in units_like(d.unit)],
@@ -159,7 +172,11 @@ class EntryForm(forms.Form):
                     label=label,
                     max_length=50,
                     required=d.required,
-                    help_text="A year (1965), a range (1950-1970) or a period (Ottoman)",
+                    # A placeholder instead of a "for example" help text (demo
+                    # feedback): it disappears when the user starts typing.
+                    widget=forms.TextInput(
+                        attrs={"placeholder": "1965, 1950-1970, Ottoman period or unknown"}
+                    ),
                 )
             }
         # Short text, for example the maker's name.
@@ -273,13 +290,18 @@ class CraftTypeForm(forms.ModelForm):
     class Meta:
         model = CraftType
         fields = ["name", "category", "description"]
-        labels = {"category": "Family (level 2)"}
+        labels = {"category": "Family (optional)"}
+        help_texts = {
+            "category": "Choose a family if one fits. A craft that fits no family is listed under \"Other crafts\"."
+        }
         widgets = {"description": forms.Textarea(attrs={"rows": 3})}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # A craft type can only hang under a family (level 2), not a domain.
         self.fields["category"].queryset = Category.objects.exclude(parent=None)
+        self.fields["category"].required = False
+        self.fields["category"].empty_label = "No family (Other crafts)"
         add_bootstrap_classes(self)
 
     def clean(self):
@@ -361,9 +383,28 @@ class CommentForm(forms.ModelForm):
 
 
 class ReportForm(forms.Form):
-    """The user only picks a reason from a list (FR-7.1)."""
+    """
+    The user picks a reason from a list (FR-7.1) and can explain what exactly
+    is wrong. The text box was asked for in the user tests and in the demo.
+    """
 
     reason = forms.ChoiceField(choices=Report.REASONS, widget=forms.RadioSelect)
+    details = forms.CharField(
+        required=False,
+        max_length=500,
+        label="What exactly is wrong? (optional)",
+        widget=forms.Textarea(
+            attrs={
+                "rows": 3,
+                "maxlength": 500,
+                "placeholder": "For example: the story says the maker is the grandmother, but the Maker field says workshop.",
+            }
+        ),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        add_bootstrap_classes(self)
 
 
 class FilterForm(forms.Form):
@@ -390,8 +431,8 @@ class FilterForm(forms.Form):
         if craft_type:
             for d in craft_type.attributes.all():
                 if d.data_type == AttributeDefinition.MEASUREMENT:
-                    self.fields[f"min_{d.id}"] = forms.FloatField(required=False, label=f"{d.name} from")
-                    self.fields[f"max_{d.id}"] = forms.FloatField(required=False, label="to")
+                    self.fields[f"min_{d.id}"] = DecimalCommaField(required=False, label=f"{d.name} from")
+                    self.fields[f"max_{d.id}"] = DecimalCommaField(required=False, label="to")
                     # The default unit of the field comes first in the list, so
                     # it is the one selected when the user has not chosen yet.
                     units = [d.unit] + [u for u in units_like(d.unit) if u != d.unit]

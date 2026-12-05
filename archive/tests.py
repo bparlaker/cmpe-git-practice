@@ -611,3 +611,102 @@ class PhoneLayoutTests(KilimTestData):
         entry = self.add_kilim()
         html = self.client.get(entry.get_absolute_url()).content.decode()
         self.assertLess(html.index("Attributes"), html.index('id="comments"'))
+
+
+class DemoFeedbackTests(KilimTestData):
+    """The changes after the MVP demo on 01.12 and the user tests (docs/user-tests.md)."""
+
+    def define_type(self, **changes):
+        data = {
+            "name": "Copper coffee pot",
+            "category": "",
+            "description": "",
+            "fields-TOTAL_FORMS": "1",
+            "fields-INITIAL_FORMS": "0",
+            "fields-MIN_NUM_FORMS": "1",
+            "fields-MAX_NUM_FORMS": "1000",
+            "fields-0-name": "Height",
+            "fields-0-data_type": "measurement",
+            "fields-0-unit": "cm",
+        }
+        data.update(changes)
+        self.client.force_login(self.user)
+        return self.client.post(reverse("define_craft_type"), data)
+
+    def test_report_can_explain_what_is_wrong(self):
+        entry = self.add_kilim()
+        other = User.objects.create_user("ayse", "a@example.com", "pass12345!")
+        self.client.force_login(other)
+        self.client.post(
+            reverse("report_content", args=["entry", entry.id]),
+            {"reason": "wrong_value", "details": "The width cannot be 1200 cm."},
+        )
+        self.assertEqual(Report.objects.get().details, "The width cannot be 1200 cm.")
+        # The admin reads the explanation in the queue.
+        admin = User.objects.create_user("admin", "admin@example.com", "pass12345!", is_staff=True)
+        self.client.force_login(admin)
+        self.assertContains(self.client.get(reverse("report_queue")), "The width cannot be 1200 cm.")
+
+    def test_owner_cannot_comment_on_own_entry(self):
+        entry = self.add_kilim()  # the owner is self.user and stays logged in
+        self.client.post(reverse("add_comment", args=[entry.id]), {"text": "Mine is the best."})
+        self.assertFalse(Comment.objects.exists())
+        # The comment box is not even shown to the owner.
+        self.assertNotContains(self.client.get(entry.get_absolute_url()), "Add comment")
+
+    def test_filter_accepts_a_decimal_comma(self):
+        self.add_kilim()  # 180 cm long
+        length_id = self.kilim.attributes.get(name="Length").id
+        response = self.client.get(
+            reverse("entry_list"), {"craft_type": self.kilim.id, f"min_{length_id}": "1,5", f"unit_{length_id}": "m"}
+        )
+        self.assertEqual(response.context["page"].paginator.count, 1)
+        response = self.client.get(
+            reverse("entry_list"), {"craft_type": self.kilim.id, f"min_{length_id}": "1,9", f"unit_{length_id}": "m"}
+        )
+        self.assertEqual(response.context["page"].paginator.count, 0)
+
+    def test_entry_form_accepts_a_decimal_comma(self):
+        entry = self.add_kilim(**{self.field("Width"): "1,05", self.field("Width") + "_unit": "m"})
+        self.assertEqual(entry.values.get(definition__name="Width").number, 105)
+
+    def test_craft_type_without_a_family(self):
+        self.define_type()
+        coffee_pot = CraftType.objects.get(name="Copper coffee pot")
+        self.assertIsNone(coffee_pot.category)
+        self.assertEqual(coffee_pot.path(), "Other crafts > Copper coffee pot")
+        # It is listed under "Other crafts" on the Browse page and in step 1 of Add entry.
+        self.assertContains(self.client.get(reverse("browse")), "Copper coffee pot")
+        self.assertContains(self.client.get(reverse("choose_craft_type")), "Copper coffee pot")
+
+    def test_no_short_name_type_any_more(self):
+        response = self.define_type(**{"fields-0-name": "Maker", "fields-0-data_type": "short_text", "fields-0-unit": ""})
+        self.assertFalse(CraftType.objects.filter(name="Copper coffee pot").exists())
+        self.assertContains(response, "Select a valid choice")
+        # The predefined types use the choice "Made by" instead of a free name.
+        made_by = self.kilim.attributes.get(name="Made by")
+        self.assertEqual(made_by.data_type, "single")
+        self.assertIn("unknown", made_by.choices_list())
+
+    def test_more_dimensions_for_tiles(self):
+        cini = CraftType.objects.get(name="Çini")
+        self.assertTrue(cini.attributes.filter(name="Thickness", unit="mm").exists())
+        self.assertTrue(cini.attributes.filter(name="Diameter", unit="cm").exists())
+
+    @override_settings(DEBUG=False)
+    def test_friendly_page_when_the_form_is_too_old(self):
+        client = self.client_class(enforce_csrf_checks=True)
+        response = client.post(reverse("login"), {"username": "berker", "password": "pass12345!"})
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, "This form was open for too long", status_code=403)
+
+    def test_home_page_shows_numbers_and_craft_types(self):
+        self.add_kilim()
+        response = self.client.get(reverse("home"))
+        self.assertEqual(response.context["stats"]["entries"], 1)
+        self.assertContains(response, "Explore by craft type")
+
+    def test_entry_page_shows_related_entries(self):
+        first = self.add_kilim(title="Kilim one")
+        self.add_kilim(title="Kilim two")
+        self.assertContains(self.client.get(first.get_absolute_url()), "Kilim two")
