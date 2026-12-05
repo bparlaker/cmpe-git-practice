@@ -8,6 +8,9 @@ The idea from class: an entry is not free text. The craft type decides
 which fields a user fills in. The only free text is the personal story.
 """
 
+import re
+from urllib.parse import urlencode
+
 from django.conf import settings
 from django.db import models
 from django.urls import reverse
@@ -56,6 +59,15 @@ class CraftType(models.Model):
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL
     )
+    # Idea from the other demos: is this craft still made today? A fixed
+    # choice, so it can be shown and filtered, not free text.
+    STILL_PRACTICED = [
+        ("yes", "Yes, it is still made"),
+        ("rare", "Only by a few masters"),
+        ("no", "No, it is not made any more"),
+        ("unknown", "Unknown"),
+    ]
+    still_practiced = models.CharField(max_length=10, choices=STILL_PRACTICED, default="unknown")
 
     class Meta:
         ordering = ["name"]
@@ -156,6 +168,11 @@ class CraftEntry(models.Model):
     tags = models.ManyToManyField(Tag, blank=True, related_name="entries")
     # The only free text field (FR-3.6).
     personal_story = models.TextField(blank=True)
+    # A link to a video of the object or of the making (for example YouTube).
+    video_url = models.URLField(blank=True)
+    # "As a whole" or "by parts" (demo feedback): a costume, a tent or a set of
+    # tiles has parts, and each part has its own dimensions and materials.
+    has_parts = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     # The admin can hide an entry after a report (FR-7.3). Hidden entries are
     # not shown in lists, search or on the map.
@@ -191,8 +208,21 @@ class CraftEntry(models.Model):
             "colors": [c.name for c in self.colors.all()],
             "tags": [t.name for t in self.tags.all()],
             "personal_story": self.personal_story,
+            "parts": [part.to_dict() for part in self.parts.all()] if self.has_parts else [],
+            "video_url": self.video_url,
             "created_at": self.created_at.isoformat(),
         }
+
+    def video_embed_url(self):
+        """
+        A YouTube link becomes a player on the page. I use the "nocookie"
+        address so YouTube does not set cookies before the video is played.
+        Other video sites are only shown as a link.
+        """
+        match = re.search(r"(?:youtube\.com/(?:watch\?v=|shorts/|embed/)|youtu\.be/)([\w-]{11})", self.video_url)
+        if match:
+            return f"https://www.youtube-nocookie.com/embed/{match.group(1)}"
+        return ""
 
     def values_in_order(self):
         # The values sorted the same way as the fields of the craft type.
@@ -228,9 +258,120 @@ class CraftEntry(models.Model):
         return " · ".join(parts)
 
 
+class EntryPart(models.Model):
+    """
+    One part of a multipart craft, for example "the cushion cover" of a set or
+    "the roof cover" of a nomad tent (demo feedback on 01.12). A part has its
+    own dimensions, materials, techniques, colors and patterns. Dimensions are
+    saved in cm, like every other measurement (FR-3.3).
+    """
+
+    entry = models.ForeignKey(CraftEntry, on_delete=models.CASCADE, related_name="parts")
+    name = models.CharField(max_length=100)
+    piece_count = models.PositiveSmallIntegerField(default=1)
+    width = models.FloatField(null=True, blank=True)
+    length = models.FloatField(null=True, blank=True)
+    depth = models.FloatField(null=True, blank=True)
+    diameter = models.FloatField(null=True, blank=True)
+    # Materials, techniques and patterns are short names from a list that grows
+    # (like tags): the form suggests the names that already exist.
+    materials = models.ManyToManyField("Material", blank=True)
+    techniques = models.ManyToManyField("Technique", blank=True)
+    colors = models.ManyToManyField(Color, blank=True)
+    patterns = models.CharField(max_length=300, blank=True, help_text="Pattern names, separated by commas")
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "id"]
+
+    def __str__(self):
+        return self.name
+
+    def size_text(self):
+        """For example: 120 x 180 cm, depth 2 cm"""
+        text = ""
+        if self.width is not None and self.length is not None:
+            text = f"{self.width:g} x {self.length:g} cm"
+        elif self.width is not None:
+            text = f"width {self.width:g} cm"
+        elif self.length is not None:
+            text = f"length {self.length:g} cm"
+        extra = []
+        if self.depth is not None:
+            extra.append(f"depth {self.depth:g} cm")
+        if self.diameter is not None:
+            extra.append(f"diameter {self.diameter:g} cm")
+        return ", ".join([t for t in [text] + extra if t])
+
+    def to_dict(self):
+        return {
+            "name": self.name,
+            "piece_count": self.piece_count,
+            "dimensions_cm": {
+                "width": self.width,
+                "length": self.length,
+                "depth": self.depth,
+                "diameter": self.diameter,
+            },
+            "materials": [m.name for m in self.materials.all()],
+            "techniques": [t.name for t in self.techniques.all()],
+            "colors": [c.name for c in self.colors.all()],
+            "patterns": [p.strip() for p in self.patterns.split(",") if p.strip()],
+        }
+
+
+class Material(models.Model):
+    """A material name like wool, goat hair or copper. Users can add new ones."""
+
+    name = models.CharField(max_length=60, unique=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class Technique(models.Model):
+    """A technique name like slit tapestry or hand painting. Users can add new ones."""
+
+    name = models.CharField(max_length=60, unique=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class Story(models.Model):
+    """
+    A story about an entry, told by another user (demo feedback: "others can
+    also have a story for a craft"). The owner's own story stays in
+    CraftEntry.personal_story.
+    """
+
+    entry = models.ForeignKey(CraftEntry, on_delete=models.CASCADE, related_name="stories")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="stories")
+    text = models.TextField(max_length=3000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        verbose_name_plural = "stories"
+
+    def __str__(self):
+        return f"{self.author} on {self.entry}"
+
+
 class EntryImage(models.Model):
     entry = models.ForeignKey(CraftEntry, on_delete=models.CASCADE, related_name="images")
     image = models.ImageField(upload_to="entries/")
+    # A short text that says what the photo shows, read by screen readers and
+    # shown when the photo cannot load (demo feedback).
+    alt_text = models.CharField(max_length=200, blank=True)
+    # When the photo was taken, which can be long after the object was made.
+    taken_on = models.DateField(null=True, blank=True)
 
     def __str__(self):
         return f"Image of {self.entry}"
@@ -271,6 +412,23 @@ class AttributeValue(models.Model):
 
     def multiple_values(self):
         return [v for v in self.text.split("|") if v]
+
+    def search_links(self):
+        """
+        Related search (demo feedback): each choice value is a link to the
+        other entries of the same craft type with the same value, for example
+        all kilims with the elibelinde pattern. Only choices can be filtered.
+        """
+        d = self.definition
+        if d.data_type == AttributeDefinition.MULTIPLE:
+            values = self.multiple_values()
+        elif d.data_type == AttributeDefinition.SINGLE:
+            values = [self.text] if self.text else []
+        else:
+            return []
+        return [
+            (v, "/entries/?" + urlencode({"craft_type": d.craft_type_id, f"val_{d.id}": v})) for v in values
+        ]
 
     def export_value(self):
         """The value for the JSON export. Measurements keep their base unit."""

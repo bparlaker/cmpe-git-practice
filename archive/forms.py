@@ -3,7 +3,21 @@ from django.conf import settings
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 
-from .models import AttributeDefinition, Category, Color, Comment, CraftType, Report, Tag
+from .models import (
+    AttributeDefinition,
+    Category,
+    Color,
+    Comment,
+    CraftEntry,
+    CraftType,
+    EntryImage,
+    EntryPart,
+    Material,
+    Report,
+    Story,
+    Tag,
+    Technique,
+)
 from .similar import same_name_exists, similar_names
 from .units import to_base, from_base, units_like
 
@@ -26,12 +40,34 @@ def add_bootstrap_classes(form):
             widget.attrs["class"] = "form-control"
 
 
+class ColorCheckboxes(forms.CheckboxSelectMultiple):
+    """
+    The color boxes are round swatches in their own color (idea from the other
+    demos: show the color, not only its name). The color goes into a CSS
+    variable on each box, style.css paints the box with it.
+    """
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        color = getattr(value, "instance", None)
+        if color is not None:
+            option["attrs"]["style"] = f"--swatch: {color.hex_code}"
+            option["attrs"]["class"] = "swatch"
+            option["attrs"]["title"] = f"{color.name} {color.hex_code}"
+        return option
+
+
 class DecimalCommaField(forms.FloatField):
     """
     A number field that also accepts a comma: "1,5" is the same as "1.5".
     In Turkey people write decimals with a comma, and in the user test a
     comma made the whole search form invalid, so no filter was used at all.
     """
+
+    # A text box and not <input type="number">: a number box in the browser
+    # does not let you type "1,5" in many browsers, so the comma never reached
+    # the server. inputmode="decimal" still opens the number keyboard on a phone.
+    widget = forms.TextInput(attrs={"inputmode": "decimal"})
 
     def to_python(self, value):
         if isinstance(value, str):
@@ -97,7 +133,7 @@ class EntryForm(forms.Form):
     place_name = forms.CharField(max_length=150, required=False)
     colors = forms.ModelMultipleChoiceField(
         queryset=Color.objects.all(),
-        widget=forms.CheckboxSelectMultiple,
+        widget=ColorCheckboxes,
         required=False,
     )
     tags = forms.CharField(
@@ -110,6 +146,38 @@ class EntryForm(forms.Form):
         label="Yes, I really want to create these new tags",
     )
     images = MultipleImageField(required=False)
+    # Demo feedback: a photo needs a text that says what it shows (for screen
+    # readers and when the photo does not load), and the date it was taken.
+    # One text and one date for the photos uploaded together, the owner can
+    # change them one by one later on the edit page.
+    image_alt_text = forms.CharField(
+        max_length=200,
+        required=False,
+        label="What do the new photos show?",
+        widget=forms.TextInput(attrs={"placeholder": "For example: the kilim on the floor of the guest room"}),
+    )
+    image_taken_on = forms.DateField(
+        required=False,
+        label="When were they taken?",
+        widget=forms.DateInput(attrs={"type": "date"}),
+    )
+    video_url = forms.URLField(
+        required=False,
+        label="Video link (optional)",
+        assume_scheme="https",
+        widget=forms.URLInput(attrs={"placeholder": "https://www.youtube.com/watch?v=..."}),
+        help_text="A video of the object or of how it is made, for example on YouTube.",
+    )
+    # "As a whole or by parts" (demo feedback). With parts, every part gets its
+    # own dimensions and materials below the form.
+    has_parts = forms.TypedChoiceField(
+        label="How do you want to describe it?",
+        choices=[(False, "As one object"), (True, "By its parts (a set, a costume, a tent...)")],
+        coerce=lambda v: v in (True, "True", "true", "1"),
+        widget=forms.RadioSelect,
+        initial=False,
+        required=False,
+    )
     personal_story = forms.CharField(
         widget=forms.Textarea(attrs={"rows": 4}),
         required=False,
@@ -192,6 +260,8 @@ class EntryForm(forms.Form):
                 "colors": list(entry.colors.all()),
                 "tags": ", ".join(t.name for t in entry.tags.all()),
                 "personal_story": entry.personal_story,
+                "video_url": entry.video_url,
+                "has_parts": entry.has_parts,
             }
         )
         for v in entry.values.all():
@@ -276,6 +346,143 @@ class EntryForm(forms.Form):
         return result
 
 
+def names_from_text(text):
+    """ "wool, Goat hair,, wool" -> ["wool", "goat hair"] """
+    names = []
+    for part in (text or "").split(","):
+        name = " ".join(part.split()).lower()
+        if name and name not in names:
+            names.append(name)
+    return names
+
+
+class PartForm(forms.ModelForm):
+    """
+    One part of a multipart craft (demo feedback). The dimensions are typed in
+    one unit for the whole part and saved in cm, like the other measurements.
+    Materials and techniques are typed as names with commas, the browser
+    suggests the names that are already in the archive.
+    """
+
+    UNITS = ["cm", "m", "mm", "in"]
+
+    width = DecimalCommaField(required=False, min_value=0)
+    length = DecimalCommaField(required=False, min_value=0)
+    depth = DecimalCommaField(required=False, min_value=0)
+    diameter = DecimalCommaField(required=False, min_value=0)
+    unit = forms.ChoiceField(choices=[(u, u) for u in UNITS], initial="cm", required=False)
+    materials_text = forms.CharField(
+        required=False,
+        label="Materials",
+        widget=forms.TextInput(attrs={"placeholder": "wool, cotton", "list": "material-names"}),
+    )
+    techniques_text = forms.CharField(
+        required=False,
+        label="Techniques",
+        widget=forms.TextInput(attrs={"placeholder": "slit tapestry", "list": "technique-names"}),
+    )
+    colors = forms.ModelMultipleChoiceField(
+        queryset=Color.objects.all(), widget=ColorCheckboxes, required=False
+    )
+
+    class Meta:
+        model = EntryPart
+        fields = ["name", "piece_count", "patterns"]
+        widgets = {
+            "name": forms.TextInput(attrs={"placeholder": "For example: cushion cover"}),
+            "patterns": forms.TextInput(attrs={"placeholder": "elibelinde, kurt ağzı"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["piece_count"].label = "How many pieces"
+        self.fields["piece_count"].widget.attrs["min"] = 1
+        if self.instance.pk:
+            # The saved numbers are in cm, so the form shows them in cm.
+            for name in ["width", "length", "depth", "diameter"]:
+                self.initial[name] = getattr(self.instance, name)
+            self.initial["materials_text"] = ", ".join(m.name for m in self.instance.materials.all())
+            self.initial["techniques_text"] = ", ".join(t.name for t in self.instance.techniques.all())
+            self.initial["colors"] = list(self.instance.colors.all())
+        add_bootstrap_classes(self)
+
+    def clean(self):
+        cleaned = super().clean()
+        unit = cleaned.get("unit") or "cm"
+        for name in ["width", "length", "depth", "diameter"]:
+            if cleaned.get(name) is not None:
+                cleaned[name] = to_base(cleaned[name], unit)
+        return cleaned
+
+    def save(self, commit=True):
+        part = super().save(commit=False)
+        for name in ["width", "length", "depth", "diameter"]:
+            setattr(part, name, self.cleaned_data.get(name))
+        if commit:
+            part.save()
+            part.materials.set(
+                [Material.objects.get_or_create(name=n)[0] for n in names_from_text(self.cleaned_data["materials_text"])]
+            )
+            part.techniques.set(
+                [Technique.objects.get_or_create(name=n)[0] for n in names_from_text(self.cleaned_data["techniques_text"])]
+            )
+            part.colors.set(self.cleaned_data["colors"])
+        return part
+
+
+# extra=0: the "Add a part" button adds empty forms in the browser, so a
+# user who describes the object as a whole never sees an empty part form.
+PartFormSet = forms.inlineformset_factory(
+    CraftEntry, EntryPart, form=PartForm, extra=0, can_delete=True, max_num=30, validate_max=True
+)
+
+
+class ImageInfoForm(forms.ModelForm):
+    """On the edit page: the text and date of each photo, and a box to delete it."""
+
+    class Meta:
+        model = EntryImage
+        fields = ["alt_text", "taken_on"]
+        labels = {"alt_text": "What does this photo show?", "taken_on": "Taken on"}
+        widgets = {"taken_on": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        add_bootstrap_classes(self)
+
+
+ImageInfoFormSet = forms.inlineformset_factory(
+    CraftEntry, EntryImage, form=ImageInfoForm, extra=0, can_delete=True
+)
+
+
+class StoryForm(forms.ModelForm):
+    """A story about someone else's entry (demo feedback: others have stories too)."""
+
+    class Meta:
+        model = Story
+        fields = ["text"]
+        labels = {"text": "Your story about this object"}
+        widgets = {
+            "text": forms.Textarea(
+                attrs={
+                    "rows": 4,
+                    "placeholder": "Do you know this object or one like it? Who made it, where was it used, what do you remember?",
+                }
+            )
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        add_bootstrap_classes(self)
+
+    def clean_text(self):
+        text = self.cleaned_data["text"].strip()
+        if len(text) < 20:
+            raise forms.ValidationError("A story needs at least 20 characters.")
+        return text
+
+
 class CraftTypeForm(forms.ModelForm):
     """
     A user defines a new craft type (FR-2.3). The fields of the type are
@@ -289,8 +496,8 @@ class CraftTypeForm(forms.ModelForm):
 
     class Meta:
         model = CraftType
-        fields = ["name", "category", "description"]
-        labels = {"category": "Family (optional)"}
+        fields = ["name", "category", "description", "still_practiced"]
+        labels = {"category": "Family (optional)", "still_practiced": "Is this craft still made today?"}
         help_texts = {
             "category": "Choose a family if one fits. A craft that fits no family is listed under \"Other crafts\"."
         }
@@ -302,7 +509,11 @@ class CraftTypeForm(forms.ModelForm):
         self.fields["category"].queryset = Category.objects.exclude(parent=None)
         self.fields["category"].required = False
         self.fields["category"].empty_label = "No family (Other crafts)"
+        self.fields["still_practiced"].required = False
         add_bootstrap_classes(self)
+
+    def clean_still_practiced(self):
+        return self.cleaned_data.get("still_practiced") or "unknown"
 
     def clean(self):
         cleaned = super().clean()
@@ -420,6 +631,14 @@ class FilterForm(forms.Form):
     )
     color = forms.ModelChoiceField(queryset=Color.objects.all(), required=False, empty_label="Any color")
     tag = forms.CharField(required=False, widget=forms.HiddenInput)
+    # Location search (demo feedback): a place name, or an area of the map.
+    place = forms.CharField(
+        required=False,
+        label="Place",
+        widget=forms.TextInput(attrs={"placeholder": "Kayseri, Anatolia..."}),
+    )
+    # "south,west,north,east", filled in by "Search this area" on the map.
+    area = forms.CharField(required=False, widget=forms.HiddenInput)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -445,6 +664,18 @@ class FilterForm(forms.Form):
                     self.fields[f"val_{d.id}"] = forms.ChoiceField(choices=choices, required=False, label=d.name)
                     self.attribute_filters.append((d, "choice"))
         add_bootstrap_classes(self)
+
+    def clean_area(self):
+        text = self.cleaned_data.get("area", "")
+        if not text:
+            return None
+        try:
+            south, west, north, east = [float(x) for x in text.split(",")]
+        except ValueError:
+            raise forms.ValidationError("The map area is not valid.")
+        if not (-90 <= south <= north <= 90 and -180 <= west <= 180 and -180 <= east <= 180):
+            raise forms.ValidationError("The map area is not valid.")
+        return (south, west, north, east)
 
     def filter_rows(self):
         """Ready to show rows for the template: (definition, kind, fields...)."""

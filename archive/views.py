@@ -18,8 +18,11 @@ from .forms import (
     CraftTypeForm,
     EntryForm,
     FilterForm,
+    ImageInfoFormSet,
+    PartFormSet,
     ReportForm,
     SignUpForm,
+    StoryForm,
 )
 from .models import (
     AttributeDefinition,
@@ -29,9 +32,12 @@ from .models import (
     CraftEntry,
     CraftType,
     EntryImage,
+    Material,
     Report,
+    Story,
     StoredFile,
     Tag,
+    Technique,
 )
 from .similar import similar_names
 from .units import to_base
@@ -106,10 +112,11 @@ def choose_craft_type(request):
     return render(request, "archive/choose_type.html", {"tree": tree, "others": others})
 
 
-def save_entry(form, entry, user):
+def save_entry(form, entry, user, parts=None, image_infos=None):
     """
     Saves an entry from a valid EntryForm. I use it for adding and for
-    editing, so the saving logic is only written once.
+    editing, so the saving logic is only written once. "parts" and
+    "image_infos" are the formsets for the parts and for the photo texts.
     """
     data = form.cleaned_data
     entry.title = data["title"]
@@ -117,6 +124,8 @@ def save_entry(form, entry, user):
     entry.longitude = data["longitude"]
     entry.place_name = data["place_name"]
     entry.personal_story = data["personal_story"]
+    entry.video_url = data.get("video_url", "")
+    entry.has_parts = bool(data.get("has_parts"))
     if entry.pk is None:
         entry.owner = user
         entry.craft_type = form.craft_type
@@ -135,9 +144,44 @@ def save_entry(form, entry, user):
         for definition, number, text in form.attribute_values():
             AttributeValue.objects.create(entry=entry, definition=definition, number=number, text=text)
 
+        if image_infos is not None:
+            image_infos.instance = entry
+            image_infos.save()
         for image in data["images"]:
-            EntryImage.objects.create(entry=entry, image=image)
+            EntryImage.objects.create(
+                entry=entry,
+                image=image,
+                # Without a text, the title is a better alt text than nothing.
+                alt_text=data.get("image_alt_text") or entry.title,
+                taken_on=data.get("image_taken_on"),
+            )
+
+        if parts is not None:
+            parts.instance = entry
+            if entry.has_parts:
+                parts.save()
+            else:
+                # "As one object": the parts of an earlier version go away.
+                entry.parts.all().delete()
     return entry
+
+
+def name_lists():
+    """The names for the suggestions in the part forms (HTML datalist)."""
+    return {
+        "material_names": Material.objects.values_list("name", flat=True),
+        "technique_names": Technique.objects.values_list("name", flat=True),
+    }
+
+
+def forms_are_valid(form, parts, image_infos=None):
+    # The part forms only count when the user chose "by its parts".
+    ok = form.is_valid()
+    if form.data.get("has_parts") in ("True", "true", "1"):
+        ok = parts.is_valid() and ok
+    if image_infos is not None:
+        ok = image_infos.is_valid() and ok
+    return ok
 
 
 @login_required
@@ -146,14 +190,20 @@ def add_entry(request, type_id):
     craft_type = get_object_or_404(CraftType, pk=type_id)
     if request.method == "POST":
         form = EntryForm(request.POST, request.FILES, craft_type=craft_type)
-        if form.is_valid():
-            entry = save_entry(form, CraftEntry(), request.user)
+        parts = PartFormSet(request.POST, instance=CraftEntry(), prefix="parts")
+        if forms_are_valid(form, parts):
+            entry = save_entry(form, CraftEntry(), request.user, parts=parts)
             messages.success(request, "Your entry is saved.")
             return redirect(entry)
         messages.error(request, "Please fix the fields marked in red.")
     else:
         form = EntryForm(craft_type=craft_type)
-    return render(request, "archive/entry_form.html", {"form": form, "craft_type": craft_type})
+        parts = PartFormSet(instance=CraftEntry(), prefix="parts")
+    return render(
+        request,
+        "archive/entry_form.html",
+        {"form": form, "parts": parts, "craft_type": craft_type, **name_lists()},
+    )
 
 
 @login_required
@@ -165,15 +215,31 @@ def edit_entry(request, pk):
 
     if request.method == "POST":
         form = EntryForm(request.POST, request.FILES, craft_type=entry.craft_type, entry=entry)
-        if form.is_valid():
-            save_entry(form, entry, request.user)
+        parts = PartFormSet(request.POST, instance=entry, prefix="parts")
+        # The photo part is only on the page when the entry has photos.
+        image_infos = None
+        if "photos-TOTAL_FORMS" in request.POST:
+            image_infos = ImageInfoFormSet(request.POST, instance=entry, prefix="photos")
+        if forms_are_valid(form, parts, image_infos):
+            save_entry(form, entry, request.user, parts=parts, image_infos=image_infos)
             messages.success(request, "Your changes are saved.")
             return redirect(entry)
         messages.error(request, "Please fix the fields marked in red.")
     else:
         form = EntryForm(craft_type=entry.craft_type, entry=entry)
+        parts = PartFormSet(instance=entry, prefix="parts")
+        image_infos = ImageInfoFormSet(instance=entry, prefix="photos")
     return render(
-        request, "archive/entry_form.html", {"form": form, "craft_type": entry.craft_type, "entry": entry}
+        request,
+        "archive/entry_form.html",
+        {
+            "form": form,
+            "parts": parts,
+            "image_infos": image_infos,
+            "craft_type": entry.craft_type,
+            "entry": entry,
+            **name_lists(),
+        },
     )
 
 
@@ -201,6 +267,10 @@ def entry_detail(request, pk):
     context = {
         "entry": entry,
         "comments": entry.comments.select_related("author"),
+        "parts": entry.parts.prefetch_related("materials", "techniques", "colors") if entry.has_parts else [],
+        "stories": entry.stories.select_related("author"),
+        # Everybody but the owner can add a story. The owner has the personal story.
+        "story_form": StoryForm() if request.user.is_authenticated and request.user != entry.owner else None,
         # The comment box is only for logged-in users (FR-8.1).
         "comment_form": CommentForm() if request.user.is_authenticated and request.user != entry.owner else None,
         # Other entries of the same craft type, so a visitor can go on exploring.
@@ -252,6 +322,57 @@ def delete_comment(request, pk):
     comment.delete()
     messages.success(request, "The comment is deleted.")
     return redirect(entry.get_absolute_url() + "#comments")
+
+
+# ---------- Stories from other users ----------
+
+
+@login_required
+@require_POST
+def add_story(request, pk):
+    """Demo feedback: other people can also tell a story about an object."""
+    entry = get_object_or_404(CraftEntry, pk=pk, is_hidden=False)
+    if entry.owner == request.user:
+        messages.error(request, "This is your entry. You can edit its story instead.")
+        return redirect(entry.get_absolute_url() + "#stories")
+    form = StoryForm(request.POST)
+    if form.is_valid():
+        story = form.save(commit=False)
+        story.entry = entry
+        story.author = request.user
+        story.save()
+        messages.success(request, "Thank you, your story is added.")
+    else:
+        messages.error(request, " ".join(form.errors.get("text", ["The story is not valid."])))
+    return redirect(entry.get_absolute_url() + "#stories")
+
+
+@login_required
+@require_POST
+def delete_story(request, pk):
+    """The author or the admin deletes a story, like a comment."""
+    story = get_object_or_404(Story, pk=pk)
+    if story.author != request.user and not request.user.is_staff:
+        return HttpResponseForbidden("You can only delete your own stories.")
+    entry = story.entry
+    story.delete()
+    messages.success(request, "The story is deleted.")
+    return redirect(entry.get_absolute_url() + "#stories")
+
+
+def stories(request):
+    """
+    All stories on one page, newest first: the owners' personal stories and
+    the stories of other users. A reader can follow a story to its object.
+    """
+    items = []
+    for entry in visible_entries().exclude(personal_story="").prefetch_related("images"):
+        items.append({"entry": entry, "author": entry.owner, "text": entry.personal_story, "date": entry.created_at, "own": True})
+    for story in Story.objects.filter(entry__is_hidden=False).select_related("entry__craft_type", "author"):
+        items.append({"entry": story.entry, "author": story.author, "text": story.text, "date": story.created_at, "own": False})
+    items.sort(key=lambda item: item["date"], reverse=True)
+    page = Paginator(items, 10).get_page(request.GET.get("page"))
+    return render(request, "archive/stories.html", {"page": page})
 
 
 # ---------- Defining a new craft type ----------
@@ -340,7 +461,10 @@ def entry_list(request):
         if data["q"]:
             q = data["q"]
             entries = entries.filter(
-                Q(title__icontains=q) | Q(craft_type__name__icontains=q) | Q(tags__name__icontains=q)
+                Q(title__icontains=q)
+                | Q(craft_type__name__icontains=q)
+                | Q(tags__name__icontains=q)
+                | Q(place_name__icontains=q)
             )
         if data["craft_type"]:
             entries = entries.filter(craft_type=data["craft_type"])
@@ -348,6 +472,17 @@ def entry_list(request):
             entries = entries.filter(colors=data["color"])
         if data["tag"]:
             entries = entries.filter(tags__name=data["tag"])
+        if data["place"]:
+            entries = entries.filter(place_name__icontains=data["place"].strip())
+        if data["area"]:
+            # The visible part of the map: only the pins inside the box.
+            south, west, north, east = data["area"]
+            entries = entries.filter(latitude__gte=south, latitude__lte=north)
+            if west <= east:
+                entries = entries.filter(longitude__gte=west, longitude__lte=east)
+            else:
+                # The box crosses the 180th meridian (not in Turkey, but correct).
+                entries = entries.filter(Q(longitude__gte=west) | Q(longitude__lte=east))
 
         # One filter call per field. Each filter() looks at its own value row.
         for definition, kind in form.attribute_filters:
@@ -393,8 +528,10 @@ def map_view(request):
     """FR-5.2: all entries as pins on one map."""
     points = [
         {
+            "id": e.id,
             "title": e.title,
             "type": e.craft_type.name,
+            "place": e.place_name,
             "lat": e.latitude,
             "lng": e.longitude,
             "url": e.get_absolute_url(),

@@ -100,6 +100,9 @@ class CraftEntrySerializer(serializers.ModelSerializer):
     tags = serializers.StringRelatedField(many=True)
     caption = serializers.SerializerMethodField()
     images = serializers.SerializerMethodField()
+    photo_texts = serializers.SerializerMethodField()
+    parts = serializers.SerializerMethodField()
+    stories = serializers.SerializerMethodField()
     url = serializers.SerializerMethodField()
 
     class Meta:
@@ -118,6 +121,10 @@ class CraftEntrySerializer(serializers.ModelSerializer):
             "caption",
             "personal_story",
             "images",
+            "photo_texts",
+            "video_url",
+            "parts",
+            "stories",
             "created_at",
             "url",
         ]
@@ -133,6 +140,23 @@ class CraftEntrySerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         urls = [image.image.url for image in entry.images.all()]
         return [request.build_absolute_uri(u) for u in urls] if request else urls
+
+    def get_photo_texts(self, entry) -> list[dict]:
+        # In the same order as "images". I kept "images" a list of links so
+        # programs that use the API from the MVP do not break.
+        return [
+            {"alt_text": image.alt_text, "taken_on": image.taken_on.isoformat() if image.taken_on else None}
+            for image in entry.images.all()
+        ]
+
+    def get_parts(self, entry) -> list[dict]:
+        return [part.to_dict() for part in entry.parts.all()] if entry.has_parts else []
+
+    def get_stories(self, entry) -> list[dict]:
+        return [
+            {"author": story.author.username, "text": story.text, "created_at": story.created_at.isoformat()}
+            for story in entry.stories.select_related("author")
+        ]
 
     def get_url(self, entry) -> str:
         # The link to the entry page on the website.

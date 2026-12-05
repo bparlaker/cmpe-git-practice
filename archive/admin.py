@@ -9,8 +9,12 @@ from .models import (
     CraftEntry,
     CraftType,
     EntryImage,
+    EntryPart,
+    Material,
     Report,
+    Story,
     Tag,
+    Technique,
 )
 
 
@@ -22,7 +26,7 @@ class AttributeDefinitionInline(admin.TabularInline):
 
 @admin.register(CraftType)
 class CraftTypeAdmin(admin.ModelAdmin):
-    list_display = ["name", "category", "is_predefined", "created_by"]
+    list_display = ["name", "category", "still_practiced", "is_predefined", "created_by"]
     list_filter = ["is_predefined", "category"]
     inlines = [AttributeDefinitionInline]
 
@@ -43,12 +47,28 @@ class EntryImageInline(admin.TabularInline):
     extra = 0
 
 
+class EntryPartInline(admin.StackedInline):
+    model = EntryPart
+    extra = 0
+    filter_horizontal = ["materials", "techniques", "colors"]
+
+
 @admin.register(CraftEntry)
 class CraftEntryAdmin(admin.ModelAdmin):
-    list_display = ["title", "craft_type", "owner", "place_name", "is_hidden", "created_at"]
-    list_filter = ["craft_type", "is_hidden"]
+    list_display = ["title", "craft_type", "owner", "place_name", "has_parts", "is_hidden", "created_at"]
+    list_filter = ["craft_type", "is_hidden", "has_parts"]
     search_fields = ["title", "place_name"]
-    inlines = [AttributeValueInline, EntryImageInline]
+    inlines = [AttributeValueInline, EntryImageInline, EntryPartInline]
+
+
+@admin.register(Story)
+class StoryAdmin(admin.ModelAdmin):
+    list_display = ["entry", "author", "created_at"]
+    search_fields = ["text"]
+
+
+admin.site.register(Material)
+admin.site.register(Technique)
 
 
 admin.site.register(Color)

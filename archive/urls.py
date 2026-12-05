@@ -19,6 +19,10 @@ urlpatterns = [
     # Comments
     path("entries/<int:pk>/comments/", views.add_comment, name="add_comment"),
     path("comments/<int:pk>/delete/", views.delete_comment, name="delete_comment"),
+    # Stories of other users
+    path("entries/<int:pk>/stories/", views.add_story, name="add_story"),
+    path("stories/<int:pk>/delete/", views.delete_story, name="delete_story"),
+    path("stories/", views.stories, name="stories"),
     # Browsing and the map
     path("browse/", views.browse, name="browse"),
     path("map/", views.map_view, name="map"),
