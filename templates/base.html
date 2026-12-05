@@ -33,6 +33,7 @@
           <li class="nav-item"><a class="nav-link" href="{% url 'browse' %}"><i class="bi bi-grid-3x3-gap me-1"></i>Browse</a></li>
           <li class="nav-item"><a class="nav-link" href="{% url 'entry_list' %}"><i class="bi bi-search me-1"></i>Search</a></li>
           <li class="nav-item"><a class="nav-link" href="{% url 'map' %}"><i class="bi bi-geo-alt me-1"></i>Map</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'stories' %}"><i class="bi bi-chat-quote me-1"></i>Stories</a></li>
           {% if user.is_staff %}
             {# Only the admin sees the reports (FR-7.2). #}
             <li class="nav-item"><a class="nav-link" href="{% url 'report_queue' %}"><i class="bi bi-flag me-1"></i>Reports</a></li>
