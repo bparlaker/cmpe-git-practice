@@ -39,9 +39,9 @@ A website for sharing and discovering **local and traditional art** (kilim, ebru
 **Live site:** https://local-art-archive.onrender.com (the free server sleeps, so the first page can take about a minute)
 **API documentation (Swagger):** https://local-art-archive.onrender.com/api/docs/
 
-**Status:** the MVP is deployed. Users can sign up, add a kilim (or ebru, çini, miniature) with units, colors, patterns and a map pin, define new craft types, use tag suggestions, browse, search and filter, see all entries on a map, comment, report wrong data to the admin, and get the data as JSON or through the REST API. Next: the final release (user manual, user tests, demo).
+**Status:** working on the final release (code freeze 06.12, final demo 08.12). The MVP is deployed and the feedback from the MVP demo is mostly done: users can sign up, add a kilim (or ebru, çini, miniature) with units, colors, patterns and a map pin, describe an object as a whole or by its parts, define new craft types (also without a family), use tag suggestions, browse, search and filter (also by place and by an area of the map), see all entries on a map, comment, tell their own story about someone else's entry, report wrong data to the admin with a text, and get the data as JSON or through the REST API. The site also got a new look.
 
-- **MVP report:** [reports/m2_parlaker.md](reports/m2_parlaker.md), with the status of every requirement
+- **MVP report and milestone review:** [reports/m2_parlaker.md](reports/m2_parlaker.md), with the status of every requirement and the demo feedback (section 8)
 - **What and why:** [Project Overview](https://github.com/bparlaker/cmpe-git-practice/wiki/Project-Overview)
 - **What it must do:** [Requirements](https://github.com/bparlaker/cmpe-git-practice/wiki/Requirements), with requirement validation
 - **Design as implemented:** [docs/design.md](docs/design.md), and from Milestone 1: [Domain Model](https://github.com/bparlaker/cmpe-git-practice/wiki/Domain-Model), [Use Cases](https://github.com/bparlaker/cmpe-git-practice/wiki/Use-Cases), [Mockups](https://github.com/bparlaker/cmpe-git-practice/wiki/Mockups)
@@ -49,7 +49,7 @@ A website for sharing and discovering **local and traditional art** (kilim, ebru
 - **Work items:** [Milestones](https://github.com/bparlaker/cmpe-git-practice/milestones), [Issues](https://github.com/bparlaker/cmpe-git-practice/issues) and [Pull requests](https://github.com/bparlaker/cmpe-git-practice/pulls?q=is%3Apr)
 - **User tests:** [docs/user-tests.md](docs/user-tests.md)
 
-**Stack:** Python 3.12, Django 5.2, Django REST framework, PostgreSQL (SQLite on my laptop), Bootstrap, Leaflet/OpenStreetMap, Docker, Render, GitHub Actions
+**Stack:** Python 3.12, Django 5.2, Django REST framework, PostgreSQL (SQLite on my laptop), Bootstrap 5 and Bootstrap Icons, Leaflet with CARTO and OpenStreetMap tiles, Nominatim, Docker, Render, GitHub Actions
 
 ### Run the project
 
@@ -97,7 +97,7 @@ python manage.py test
 
 - `localart/`: project settings and main URLs (also the API URLs)
 - `archive/`: my app (models, forms, views, the API in `api.py` and `serializers.py`, tests, the `load_initial_data` command)
-- `templates/` and `static/`: the pages, CSS and JavaScript (map, tag suggestions)
+- `templates/` and `static/`: the pages, CSS and JavaScript (maps and place search, tag suggestions, parts on the entry form, photo zoom)
 - `render.yaml` and `build.sh`: deploy on Render
 - `reports/` and `docs/`: milestone reports, design and user tests
 
