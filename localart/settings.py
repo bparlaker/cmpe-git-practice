@@ -136,6 +136,9 @@ MAX_IMAGE_SIZE = 5 * 1024 * 1024
 # full page URL.
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 
+# My own friendly page instead of Django's technical "CSRF verification failed".
+CSRF_FAILURE_VIEW = "archive.views.csrf_failure"
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Where Django sends people after login and logout.
