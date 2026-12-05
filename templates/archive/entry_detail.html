@@ -36,6 +36,16 @@
       {# The report goes only to the admin (UC-09). #}
       <a class="btn btn-outline-secondary btn-sm" href="{% url 'report_content' 'entry' entry.id %}"><i class="bi bi-flag me-1"></i>Report</a>
     {% endif %}
+    {% if user.is_authenticated %}
+      <form method="post" action="{% url 'toggle_favorite' entry.id %}">
+        {% csrf_token %}
+        {% if is_saved %}
+          <button class="btn btn-accent btn-sm"><i class="bi bi-bookmark-fill me-1"></i>Saved</button>
+        {% else %}
+          <button class="btn btn-outline-secondary btn-sm"><i class="bi bi-bookmark me-1"></i>Save</button>
+        {% endif %}
+      </form>
+    {% endif %}
     <button class="btn btn-outline-secondary btn-sm" type="button" id="copy-link"><i class="bi bi-link-45deg me-1"></i>Copy link</button>
   </div>
 </div>

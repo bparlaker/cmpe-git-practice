@@ -14,6 +14,10 @@ python manage.py migrate
 # Add the categories, colors and predefined craft types (safe to run again).
 python manage.py load_initial_data
 
+# Longer stories, other people's stories, parts and photo texts for the demo
+# entries (made-up demo data, see docs/demo-data.md). Safe to run again.
+python manage.py update_demo_data
+
 # Make the admin account. The free Render plan has no shell, so I cannot run
 # "createsuperuser" by hand there. Django reads the name, e-mail and password
 # from DJANGO_SUPERUSER_USERNAME, DJANGO_SUPERUSER_EMAIL and

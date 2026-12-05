@@ -41,7 +41,10 @@ def to_base(value, unit):
     """120 cm -> 120, 1.2 m -> 120, 2 kg -> 2000"""
     if value is None:
         return None
-    return value * factor(unit)
+    # 1.1 * 100 is 110.00000000000001 for a computer (floating point). I
+    # round to 6 decimals, much finer than any craft is measured, so the API
+    # shows 110 and not the long number.
+    return round(value * factor(unit), 6)
 
 
 def from_base(value, unit):

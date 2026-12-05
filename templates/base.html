@@ -17,7 +17,7 @@
   {% block extra_head %}{% endblock %}
 </head>
 <body>
-  <nav class="navbar navbar-expand-md site-nav sticky-top">
+  <nav class="navbar navbar-expand-lg site-nav sticky-top">
     <div class="container">
       <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'home' %}">
         <span class="brand-mark" aria-hidden="true"></span>
@@ -39,9 +39,9 @@
             <li class="nav-item"><a class="nav-link" href="{% url 'report_queue' %}"><i class="bi bi-flag me-1"></i>Reports</a></li>
           {% endif %}
         </ul>
-        <ul class="navbar-nav align-items-md-center gap-md-2">
+        <ul class="navbar-nav align-items-lg-center gap-lg-2">
           {% if user.is_authenticated %}
-            <li class="nav-item"><a class="btn btn-accent btn-sm my-2 my-md-0" href="{% url 'choose_craft_type' %}"><i class="bi bi-plus-lg me-1"></i>Add entry</a></li>
+            <li class="nav-item"><a class="btn btn-accent btn-sm my-2 my-lg-0" href="{% url 'choose_craft_type' %}"><i class="bi bi-plus-lg me-1"></i>Add entry</a></li>
             <li class="nav-item"><a class="nav-link" href="{% url 'profile' user.username %}"><i class="bi bi-person-circle me-1"></i>{{ user.username }}</a></li>
             <li class="nav-item">
               {# Since Django 5 logout must be a POST request, so it is a small form. #}

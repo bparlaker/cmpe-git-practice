@@ -48,7 +48,8 @@ a { text-underline-offset: 2px; }
   border-bottom: 1px solid var(--laa-line);
 }
 
-.site-nav .nav-link { color: var(--laa-ink); font-weight: 500; }
+.site-nav .nav-link { color: var(--laa-ink); font-weight: 500; white-space: nowrap; }
+.site-nav .btn { white-space: nowrap; }
 .site-nav .nav-link:hover { color: var(--laa-red); }
 .navbar-brand { color: var(--laa-ink); font-size: 1.25rem; }
 

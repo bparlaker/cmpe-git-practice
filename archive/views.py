@@ -32,6 +32,7 @@ from .models import (
     CraftEntry,
     CraftType,
     EntryImage,
+    Favorite,
     Material,
     Report,
     Story,
@@ -271,6 +272,8 @@ def entry_detail(request, pk):
         "stories": entry.stories.select_related("author"),
         # Everybody but the owner can add a story. The owner has the personal story.
         "story_form": StoryForm() if request.user.is_authenticated and request.user != entry.owner else None,
+        "is_saved": request.user.is_authenticated and entry.favorites.filter(user=request.user).exists(),
+        "saved_count": entry.favorites.count(),
         # The comment box is only for logged-in users (FR-8.1).
         "comment_form": CommentForm() if request.user.is_authenticated and request.user != entry.owner else None,
         # Other entries of the same craft type, so a visitor can go on exploring.
@@ -322,6 +325,23 @@ def delete_comment(request, pk):
     comment.delete()
     messages.success(request, "The comment is deleted.")
     return redirect(entry.get_absolute_url() + "#comments")
+
+
+# ---------- Saved entries ----------
+
+
+@login_required
+@require_POST
+def toggle_favorite(request, pk):
+    """Save an entry to find it again, or remove it from the saved entries."""
+    entry = get_object_or_404(CraftEntry, pk=pk, is_hidden=False)
+    favorite, created = Favorite.objects.get_or_create(user=request.user, entry=entry)
+    if created:
+        messages.success(request, "Saved. You find your saved entries on your profile.")
+    else:
+        favorite.delete()
+        messages.info(request, "Removed from your saved entries.")
+    return redirect(entry)
 
 
 # ---------- Stories from other users ----------
@@ -548,10 +568,20 @@ def profile(request, username):
     if request.user == person:
         # On my own profile I also see my hidden entries.
         entries = CraftEntry.objects.filter(owner=person)
+    # Saved entries are private: only on my own profile.
+    saved = []
+    if request.user == person:
+        saved = [f.entry for f in person.favorites.filter(entry__is_hidden=False).select_related("entry__craft_type")]
     return render(
         request,
         "archive/profile.html",
-        {"person": person, "entries": entries, "craft_types": CraftType.objects.filter(created_by=person)},
+        {
+            "person": person,
+            "entries": entries,
+            "craft_types": CraftType.objects.filter(created_by=person),
+            "saved": saved,
+            "stories": person.stories.filter(entry__is_hidden=False).select_related("entry"),
+        },
     )
 
 

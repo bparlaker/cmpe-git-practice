@@ -2,6 +2,18 @@
 
 The live site (https://local-art-archive.onrender.com) has 9 demo entries, so the archive is not empty in the demo. The entries, the users `ayse` and `mehmet`, the comments and the personal stories are made up for the demo. The two demo users have no password, nobody can log in with them.
 
+## After the MVP demo
+
+The demo feedback said the stories were too short and that other people should also be able to tell a story. `python manage.py update_demo_data` (in `archive/management/commands/`, run by `build.sh` on every deploy) makes the demo entries richer:
+
+- longer personal stories for the demo entries of `admin`, `ayse` and `mehmet`, only if the story is still the old short one,
+- three stories of other demo users under other entries (the "Other people's stories" part of the entry page),
+- the Kayseri kilim with its two cushion covers as parts,
+- a text for every demo photo that says what it shows (I wrote them by looking at the photos),
+- old measurements like 110.00000000000001 rounded to 110.
+
+These texts are made up for the demo too. The command never changes the entries of real users (the user testers) and can run many times.
+
 ## Photo credits
 
 The photos are real photos from Wikimedia Commons. They only show what such an object looks like, they are not photos of the objects in the stories. I made them smaller (1200 px) and did not change them in any other way.
