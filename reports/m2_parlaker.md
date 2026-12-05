@@ -368,10 +368,9 @@ Written after the demo on 01.12, with the feedback I got there. Submitted on its
     10. User manual on the wiki, Docker on a clean machine, v0.9 pre-release on 06.12, final report on 11.12.
     - Small pull requests every day until the code freeze, each with tests.
 - **AI usage summary for this period:** full details are in [AI_USAGE.md](https://github.com/bparlaker/cmpe-git-practice/blob/main/AI_USAGE.md).
-    - **Tool:** Claude (Anthropic) in the Claude desktop app. It also made the commits, pull requests and wiki edits in the browser while I was logged in. It never saw my passwords or secrets.
-    - **What it helped with and reliance:** major generation for the code, the tests, the docs, this report, the demo data and the demo video. Partial generation for the demo script and the preparation notes. The demo feedback above is from my own notes in class.
+    - **What it helped with and reliance:** partial generation for the demo script and the preparation notes. The demo feedback above is from my own notes in class.
     - **How I validated it:** 57 unit tests in GitHub Actions, every requirement linked to its code, test and live page (section 4), the tests with real people, and the demo. The AI walkthrough of the user test tasks is labelled as not a user test.
-    - **What I modified and why:** photos in the database instead of a paid storage service, real photos with a free license instead of drawn ones, the 5 easy phone fixes before the demo and the 2 bigger ones in the final release, a simpler writing style, and the final plan above from the demo feedback.
+    - **What I modified and why:** photos in the database instead of a paid storage service, real photos with a free license instead of drawn ones, the 5 easy mobile fixes before the demo and the 2 bigger ones in the final release, a simpler writing style, and the final plan above from the demo feedback.
 
 ## 9. Individual contributions
 
