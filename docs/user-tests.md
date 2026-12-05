@@ -75,7 +75,7 @@ Two people did the tests on the deployed site on their own, after the fixes in P
 
 ## What I learned from the tests
 
-- All 12 tasks (6 per tester) were finished, so the core workflow works for real users. 7 of 12 were done with some trouble.
+- All 12 tasks (6 per tester) were finished, so the core workflow works for real users. 6 of 12 were done with some trouble (2 for Tester 1, 4 for Tester 2).
 - The same problems came up as in the walkthrough: the report form needs a text box (both testers), the error message and the map pin on the long form (tester 2), and long filters on the phone.
 - The real users also found problems that the walkthrough and the unit tests did not find:
     - "1,5" with a comma drops all filters. In Turkey people write decimals with a comma.
