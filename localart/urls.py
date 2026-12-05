@@ -20,6 +20,9 @@ urlpatterns = [
     # The API, its OpenAPI description and the Swagger UI page.
     path("api/", include(router.urls)),
     path("api/entries/<int:pk>/comments/", api.EntryCommentList.as_view(), name="api-entry-comments"),
+    path("api/entries/<int:pk>/stories/", api.EntryStoryList.as_view(), name="api-entry-stories"),
+    path("api/entries/<int:pk>/save/", api.SaveEntry.as_view(), name="api-entry-save"),
+    path("api/saved/", api.SavedEntryList.as_view(), name="api-saved"),
     path("api/schema/", SpectacularAPIView.as_view(), name="api-schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="api-schema"), name="api-docs"),
     # The pages of my app. The uploaded photos (/media/...) are also served
