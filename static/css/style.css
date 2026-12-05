@@ -1,33 +1,266 @@
-/* My own small styles on top of Bootstrap. */
+/* My own styles on top of Bootstrap.
+   After the demo I gave the site its own look: warm colors from kilims
+   (madder red, indigo, cream), a serif font for headings and cards with
+   soft shadows, so it looks like a small museum and not like a form. */
 
-.map-box {
-  height: 380px;
-  border-radius: 6px;
-  border: 1px solid #ddd;
+:root {
+  --laa-red: #a63d2a;       /* madder root red */
+  --laa-red-dark: #7f2c1d;
+  --laa-indigo: #2c3e6b;
+  --laa-cream: #faf6ef;
+  --laa-sand: #efe6d6;
+  --laa-ink: #2a2522;
+  --laa-muted: #6f655c;
+  --laa-line: #e4dacb;
+  --bs-body-bg: var(--laa-cream);
+  --bs-body-color: var(--laa-ink);
+  --bs-link-color: var(--laa-indigo);
+  --bs-link-color-rgb: 44, 62, 107;
+  --bs-link-hover-color: var(--laa-red);
+  --bs-border-color: var(--laa-line);
 }
 
-.small-map {
-  height: 240px;
+body {
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--laa-cream);
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+main { flex: 1 0 auto; }
+
+h1, h2, h3, .h1, .h2, .h3, .display-font, .navbar-brand {
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+a { text-underline-offset: 2px; }
+
+.text-muted { color: var(--laa-muted) !important; }
+
+/* ---------- Navigation and footer ---------- */
+
+.site-nav {
+  background: rgba(250, 246, 239, 0.92);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--laa-line);
+}
+
+.site-nav .nav-link { color: var(--laa-ink); font-weight: 500; }
+.site-nav .nav-link:hover { color: var(--laa-red); }
+.navbar-brand { color: var(--laa-ink); font-size: 1.25rem; }
+
+/* A small kilim-like diamond as the logo. */
+.brand-mark {
+  width: 22px;
+  height: 22px;
+  background:
+    linear-gradient(45deg, transparent 42%, var(--laa-cream) 42%, var(--laa-cream) 58%, transparent 58%),
+    var(--laa-red);
+  transform: rotate(45deg);
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px var(--laa-indigo);
+}
+
+.site-footer {
+  border-top: 1px solid var(--laa-line);
+  background: var(--laa-sand);
+  color: var(--laa-muted);
+}
+
+.btn-accent {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: var(--laa-red);
+  --bs-btn-border-color: var(--laa-red);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--laa-red-dark);
+  --bs-btn-hover-border-color: var(--laa-red-dark);
+  --bs-btn-active-bg: var(--laa-red-dark);
+  font-weight: 500;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--laa-indigo);
+  --bs-btn-border-color: var(--laa-indigo);
+  --bs-btn-hover-bg: #1f2d50;
+  --bs-btn-hover-border-color: #1f2d50;
+  --bs-btn-active-bg: #1f2d50;
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--laa-indigo);
+  --bs-btn-border-color: var(--laa-indigo);
+  --bs-btn-hover-bg: var(--laa-indigo);
+  --bs-btn-hover-border-color: var(--laa-indigo);
+}
+
+/* ---------- Home page ---------- */
+
+.hero {
+  background:
+    radial-gradient(1200px 300px at 90% 0%, rgba(166, 61, 42, 0.12), transparent 60%),
+    radial-gradient(900px 300px at 0% 100%, rgba(44, 62, 107, 0.10), transparent 60%),
+    var(--laa-sand);
+  border-bottom: 1px solid var(--laa-line);
+}
+
+.hero h1 { font-size: clamp(2rem, 4vw, 3rem); }
+
+.hero-search .form-control { border-radius: 999px 0 0 999px; padding-left: 1.2rem; }
+.hero-search .btn { border-radius: 0 999px 999px 0; }
+
+/* A kilim border: a row of small diamonds. */
+.kilim-band {
+  height: 14px;
+  background:
+    linear-gradient(135deg, var(--laa-red) 25%, transparent 25%) -7px 0 / 14px 14px,
+    linear-gradient(225deg, var(--laa-red) 25%, transparent 25%) -7px 0 / 14px 14px,
+    linear-gradient(315deg, var(--laa-indigo) 25%, transparent 25%) 0 0 / 14px 14px,
+    linear-gradient(45deg, var(--laa-indigo) 25%, transparent 25%) 0 0 / 14px 14px,
+    var(--laa-cream);
+  opacity: 0.85;
+}
+
+.stat { text-align: center; }
+.stat .num { font-family: "Fraunces", Georgia, serif; font-size: 1.9rem; font-weight: 650; color: var(--laa-red); line-height: 1; }
+.stat .label { font-size: 0.8rem; color: var(--laa-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+
+.type-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--laa-line);
+  background: #fff;
+  border-radius: 999px;
+  padding: 6px 14px;
+  text-decoration: none;
+  color: var(--laa-ink);
+  font-weight: 500;
+}
+.type-chip:hover { border-color: var(--laa-red); color: var(--laa-red); }
+.type-chip .count { font-size: 0.8rem; color: var(--laa-muted); }
+
+.section-title { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+
+/* ---------- Cards ---------- */
+
+.entry-card {
+  border: 1px solid var(--laa-line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.entry-card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(42, 37, 34, 0.10); }
+.entry-card .card-title a { color: var(--laa-ink); text-decoration: none; }
+.entry-card .card-title a::after { content: ""; position: absolute; inset: 0; } /* the whole card is a link */
+.entry-card .type-badge {
+  position: absolute; top: 10px; left: 10px;
+  background: rgba(250, 246, 239, 0.95);
+  color: var(--laa-red-dark);
+  font-weight: 600; font-size: 0.75rem;
+  border-radius: 999px; padding: 3px 10px;
 }
 
 .entry-thumb {
-  height: 180px;
+  aspect-ratio: 4 / 3;
+  width: 100%;
   object-fit: cover;
+  background: var(--laa-sand);
 }
 
 .no-photo {
-  height: 180px;
-  background: #f1f1f1;
-  color: #999;
+  aspect-ratio: 4 / 3;
+  background: repeating-linear-gradient(45deg, var(--laa-sand), var(--laa-sand) 12px, #f5eee2 12px, #f5eee2 24px);
+  color: var(--laa-muted);
   display: flex;
   align-items: center;
   justify-content: center;
+  font-size: 0.9rem;
 }
 
-/* Checkbox lists (colors, patterns...) in two columns, so the form is shorter. */
-.choice-list div {
-  columns: 2;
+.panel {
+  background: #fff;
+  border: 1px solid var(--laa-line);
+  border-radius: 14px;
+  padding: 1.25rem;
 }
+
+.panel h2, .panel .h5 { font-size: 1.15rem; }
+
+/* ---------- Entry detail ---------- */
+
+.gallery-main {
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--laa-sand);
+  cursor: zoom-in;
+}
+.gallery-main img { width: 100%; max-height: 520px; object-fit: contain; display: block; }
+.gallery-thumbs img {
+  width: 72px; height: 72px; object-fit: cover; border-radius: 8px;
+  border: 2px solid transparent; cursor: pointer;
+}
+.gallery-thumbs img.active { border-color: var(--laa-red); }
+
+.caption-line { color: var(--laa-muted); font-size: 0.95rem; }
+
+.attr-table th { color: var(--laa-muted); font-weight: 500; width: 42%; }
+.attr-table td, .attr-table th { padding: 0.45rem 0.25rem; border-color: var(--laa-line); }
+
+.story {
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1.1rem;
+  line-height: 1.7;
+  border-left: 3px solid var(--laa-red);
+  padding-left: 1rem;
+}
+
+.tag-pill {
+  display: inline-block;
+  background: var(--laa-sand);
+  color: var(--laa-ink);
+  border-radius: 999px;
+  padding: 2px 12px;
+  margin: 0 4px 6px 0;
+  text-decoration: none;
+  font-size: 0.85rem;
+}
+.tag-pill:hover { background: var(--laa-red); color: #fff; }
+
+.comment {
+  background: #fff;
+  border: 1px solid var(--laa-line);
+  border-radius: 12px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.6rem;
+}
+
+/* Lightbox for the photos: zoom in and out with buttons or the mouse wheel. */
+.zoom-stage { overflow: auto; max-height: 80vh; background: #111; text-align: center; }
+.zoom-stage img { transition: transform 0.15s ease; transform-origin: center top; max-width: 100%; }
+
+/* ---------- Forms ---------- */
+
+.form-control, .form-select { border-color: var(--laa-line); }
+.form-control:focus, .form-select:focus {
+  border-color: var(--laa-indigo);
+  box-shadow: 0 0 0 0.2rem rgba(44, 62, 107, 0.15);
+}
+
+.map-box {
+  height: 380px;
+  border-radius: 12px;
+  border: 1px solid var(--laa-line);
+}
+
+.small-map { height: 260px; }
+.big-map { height: 600px; }
+
+/* Checkbox lists (colors, patterns...) in two columns, so the form is shorter. */
+.choice-list div { columns: 2; }
 
 /* The box and its text stay on one line, and a long text wraps next to the box. */
 .choice-list label {
@@ -37,35 +270,22 @@
   gap: 6px;
 }
 
-.choice-list input {
-  margin-top: 4px;
-}
+.choice-list input { margin-top: 4px; }
 
 /* One option is never cut in half between the two columns. */
-.choice-list div div {
-  break-inside: avoid;
-}
+.choice-list div div { break-inside: avoid; }
 
-.measurement input {
-  max-width: 160px;
-}
-
-.measurement select {
-  max-width: 90px;
-}
+.measurement input { max-width: 160px; }
+.measurement select { max-width: 90px; }
 
 .color-dot {
   display: inline-block;
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  border: 1px solid #999;
+  border: 1px solid rgba(0, 0, 0, 0.25);
   margin-right: 4px;
   vertical-align: middle;
-}
-
-.big-map {
-  height: 560px;
 }
 
 /* ---------- Phone screens (issue #35) ---------- */
@@ -80,9 +300,7 @@
 
 @media (max-width: 576px) {
   /* On a phone one column of checkboxes is easier to tap. */
-  .choice-list div {
-    columns: 1;
-  }
+  .choice-list div { columns: 1; }
 
   /* Bigger boxes and more space, so a finger hits the right option. */
   .choice-list input[type="checkbox"] {
@@ -91,15 +309,8 @@
     margin-top: 2px;
   }
 
-  .choice-list label {
-    padding: 4px 0;
-  }
-
-  .map-box {
-    height: 300px;
-  }
-
-  .big-map {
-    height: 420px;
-  }
+  .choice-list label { padding: 4px 0; }
+  .map-box { height: 300px; }
+  .big-map { height: 440px; }
+  .stat .num { font-size: 1.5rem; }
 }
