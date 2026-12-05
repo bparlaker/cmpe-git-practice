@@ -8,12 +8,13 @@
 
 {% block content %}
 <p class="small text-muted mb-1">{{ craft_type.path }}</p>
-<h1 class="h3 mb-3">{% if entry %}Edit "{{ entry.title }}"{% else %}Add a {{ craft_type.name }}{% endif %}</h1>
+<h1 class="h2 mb-3">{% if entry %}Edit "{{ entry.title }}"{% else %}Add a {{ craft_type.name }}{% endif %}</h1>
 
 <form method="post" enctype="multipart/form-data" novalidate>
   {% csrf_token %}
   <div class="row">
     <div class="col-lg-7">
+      <div class="panel mb-4">
       {% include "archive/_field.html" with field=form.title %}
 
       <h2 class="h5 mt-4">{{ craft_type.name }} fields</h2>
@@ -66,9 +67,11 @@
       {% endif %}
       {% include "archive/_field.html" with field=form.images %}
       {% include "archive/_field.html" with field=form.personal_story %}
+      </div>
     </div>
 
     <div class="col-lg-5">
+      <div class="panel position-sticky" style="top: 80px;">
       <h2 class="h5">Production place <span class="text-danger">*</span></h2>
       <p class="small text-muted">Click on the map to drop a pin, or search a place name.</p>
       <div class="input-group mb-2">
@@ -79,16 +82,18 @@
       {% for error in form.latitude.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
       {{ form.latitude }}{{ form.longitude }}
       <div class="mt-2">{% include "archive/_field.html" with field=form.place_name %}</div>
+      </div>
     </div>
   </div>
 
-  <button class="btn btn-primary" type="submit">Save entry</button>
+  <button class="btn btn-accent btn-lg mt-3" type="submit"><i class="bi bi-check2 me-1"></i>Save entry</button>
   {% if entry %}<a class="btn btn-link" href="{{ entry.get_absolute_url }}">Cancel</a>{% endif %}
 </form>
 {% endblock %}
 
 {% block scripts %}
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="{% static 'js/tiles.js' %}"></script>
   <script src="{% static 'js/map_picker.js' %}"></script>
   <script src="{% static 'js/tag_suggest.js' %}"></script>
 {% endblock %}

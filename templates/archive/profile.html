@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ person.username }}{% endblock %}
 {% block content %}
-<h1 class="h3">{{ person.username }}</h1>
+<h1 class="h2"><i class="bi bi-person-circle me-2" style="color: var(--laa-red);"></i>{{ person.username }}</h1>
 <p class="text-muted">Member since {{ person.date_joined|date:"F Y" }}</p>
 
 <h2 class="h5 mt-4">Entries ({{ entries|length }})</h2>
@@ -16,7 +16,7 @@
 <h2 class="h5 mt-4">Craft types defined</h2>
 <ul>
   {% for craft_type in craft_types %}
-    <li><a href="{% url 'entry_list' %}?craft_type={{ craft_type.id }}">{{ craft_type.name }}</a> ({{ craft_type.category }})</li>
+    <li><a href="{% url 'entry_list' %}?craft_type={{ craft_type.id }}">{{ craft_type.name }}</a> ({{ craft_type.category|default:"Other crafts" }})</li>
   {% empty %}
     <li class="text-muted">None</li>
   {% endfor %}

@@ -43,8 +43,31 @@ def visible_entries():
 
 
 def home(request):
-    # The newest entries on the start page.
-    return render(request, "archive/home.html", {"entries": visible_entries()[:12]})
+    """The start page: what the archive is, a search box, the craft types and the newest entries."""
+    entries = visible_entries()
+    craft_types = CraftType.objects.annotate(
+        entry_count=Count("entries", filter=Q(entries__is_hidden=False))
+    ).order_by("-entry_count", "name")
+    context = {
+        "entries": entries.prefetch_related("images", "colors")[:9],
+        "craft_types": craft_types[:8],
+        "stats": {
+            "entries": entries.count(),
+            "craft_types": CraftType.objects.count(),
+            "places": entries.exclude(place_name="").values("place_name").distinct().count(),
+            "people": User.objects.filter(entries__is_hidden=False).distinct().count(),
+        },
+    }
+    return render(request, "archive/home.html", context)
+
+
+def csrf_failure(request, reason=""):
+    """
+    Django's own CSRF page is technical and in English ("403 CSRF verification
+    failed"). A tester saw it when the login form had been open for a long
+    time. This page says what happened and what to do.
+    """
+    return render(request, "archive/csrf_failure.html", status=403)
 
 
 def signup(request):
@@ -78,7 +101,9 @@ def choose_craft_type(request):
         families = [family for family in domain.children.all() if family.craft_types.all()]
         if families:
             tree.append((domain, families))
-    return render(request, "archive/choose_type.html", {"tree": tree})
+    # Craft types without a family (allowed since the demo feedback).
+    others = CraftType.objects.filter(category=None)
+    return render(request, "archive/choose_type.html", {"tree": tree, "others": others})
 
 
 def save_entry(form, entry, user):
@@ -177,7 +202,12 @@ def entry_detail(request, pk):
         "entry": entry,
         "comments": entry.comments.select_related("author"),
         # The comment box is only for logged-in users (FR-8.1).
-        "comment_form": CommentForm() if request.user.is_authenticated else None,
+        "comment_form": CommentForm() if request.user.is_authenticated and request.user != entry.owner else None,
+        # Other entries of the same craft type, so a visitor can go on exploring.
+        "related": visible_entries()
+        .filter(craft_type=entry.craft_type)
+        .exclude(pk=entry.pk)
+        .prefetch_related("images")[:3],
     }
     return render(request, "archive/entry_detail.html", context)
 
@@ -193,6 +223,11 @@ def add_comment(request, pk):
     # Nobody can comment on an entry that the admin has hidden.
     if entry.is_hidden:
         raise Http404
+    # Demo feedback: comments are for other people. The owner tells their own
+    # side in the personal story, not in a comment under their own entry.
+    if entry.owner == request.user:
+        messages.error(request, "You cannot comment on your own entry. You can edit its story instead.")
+        return redirect(entry.get_absolute_url() + "#comments")
     form = CommentForm(request.POST)
     if form.is_valid():
         comment = form.save(commit=False)
@@ -290,7 +325,9 @@ def browse(request):
     for domain in domains:
         families = [(family, types_by_family.get(family.id, [])) for family in domain.children.all()]
         tree.append((domain, families))
-    return render(request, "archive/browse.html", {"tree": tree})
+    # Craft types without a family are shown in their own group at the end.
+    others = [t for t in counted_types if t.category_id is None]
+    return render(request, "archive/browse.html", {"tree": tree, "others": others})
 
 
 def entry_list(request):
@@ -432,7 +469,12 @@ def report_content(request, kind, pk):
     if request.method == "POST":
         form = ReportForm(request.POST)
         if form.is_valid():
-            Report.objects.create(reporter=request.user, reason=form.cleaned_data["reason"], **{field: target})
+            Report.objects.create(
+                reporter=request.user,
+                reason=form.cleaned_data["reason"],
+                details=form.cleaned_data["details"],
+                **{field: target},
+            )
             messages.success(request, "Thank you. Your report was sent to the admin.")
             return redirect(back)
     else:

@@ -8,9 +8,8 @@ const placeInput = document.getElementById("id_place_name");
 
 // I start with the whole of Turkey on the screen.
 const map = L.map("map").setView([39.0, 35.0], 5);
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  attribution: "&copy; OpenStreetMap contributors",
-}).addTo(map);
+// The tiles come from tiles.js (CARTO, with OpenStreetMap as fallback).
+addBaseTiles(map);
 
 let marker = null;
 
@@ -32,8 +31,36 @@ if (latInput.value && lngInput.value) {
   map.setView([parseFloat(latInput.value), parseFloat(lngInput.value)], 8);
 }
 
+// I remember if the place name was filled in by the map, so I only replace
+// my own guess and never a name the user typed.
+let autoPlace = false;
+placeInput.addEventListener("input", function () {
+  autoPlace = false;
+});
+
+// A tap on the map did not fill the place name (user test, tester 2). Now I
+// ask Nominatim for the name of the town at that point ("reverse geocoding").
+function fillPlaceName(lat, lng) {
+  if (placeInput.value && !autoPlace) {
+    return;
+  }
+  const url = "https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&lat=" + lat + "&lon=" + lng;
+  fetch(url)
+    .then((response) => response.json())
+    .then((place) => {
+      const a = place.address || {};
+      const name = a.town || a.city || a.village || a.county || a.state || "";
+      if (name && (!placeInput.value || autoPlace)) {
+        placeInput.value = name;
+        autoPlace = true;
+      }
+    })
+    .catch(() => {});
+}
+
 map.on("click", function (event) {
   putPin(event.latlng.lat, event.latlng.lng);
+  fillPlaceName(event.latlng.lat, event.latlng.lng);
 });
 
 // Place search with OpenStreetMap's free Nominatim service.

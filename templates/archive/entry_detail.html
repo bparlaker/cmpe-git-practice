@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{{ entry.title }}{% endblock %}
 
 {% block extra_head %}
@@ -6,89 +7,111 @@
 {% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+{# Breadcrumb of the three levels: Domain > Family > Craft Type #}
+<nav class="small text-muted mb-2" aria-label="Category">{{ entry.craft_type.path }}</nav>
+
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
   <div>
-    <h1 class="h3 mb-1">{{ entry.title }}</h1>
-    {# Breadcrumb of the three levels: Domain > Family > Craft Type #}
-    <p class="small text-muted">
-      {{ entry.craft_type.path }} · added by <a href="{% url 'profile' entry.owner.username %}">{{ entry.owner.username }}</a>
+    <h1 class="h2 mb-1">{{ entry.title }}</h1>
+    <p class="text-muted mb-0">
+      {% if entry.place_name %}<i class="bi bi-geo-alt"></i> {{ entry.place_name }} · {% endif %}
+      added by <a href="{% url 'profile' entry.owner.username %}">{{ entry.owner.username }}</a>
+      on {{ entry.created_at|date:"j F Y" }}
     </p>
-    {% if entry.is_hidden %}<div class="alert alert-warning py-1">This entry is hidden by the admin.</div>{% endif %}
+    {% if entry.is_hidden %}<div class="alert alert-warning py-1 mt-2 mb-0">This entry is hidden by the admin.</div>{% endif %}
   </div>
-  <div>
+  <div class="d-flex flex-wrap gap-1">
     {% if user == entry.owner %}
-      <a class="btn btn-outline-primary btn-sm" href="{% url 'edit_entry' entry.id %}">Edit</a>
-      <a class="btn btn-outline-danger btn-sm" href="{% url 'delete_entry' entry.id %}">Delete</a>
+      <a class="btn btn-outline-primary btn-sm" href="{% url 'edit_entry' entry.id %}"><i class="bi bi-pencil me-1"></i>Edit</a>
+      <a class="btn btn-outline-danger btn-sm" href="{% url 'delete_entry' entry.id %}"><i class="bi bi-trash me-1"></i>Delete</a>
     {% elif user.is_authenticated %}
       {# The report goes only to the admin (UC-09). #}
-      <a class="btn btn-outline-secondary btn-sm" href="{% url 'report_content' 'entry' entry.id %}">Report</a>
+      <a class="btn btn-outline-secondary btn-sm" href="{% url 'report_content' 'entry' entry.id %}"><i class="bi bi-flag me-1"></i>Report</a>
     {% endif %}
-    <a class="btn btn-outline-secondary btn-sm" href="{% url 'entry_json' entry.id %}">JSON</a>
+    <button class="btn btn-outline-secondary btn-sm" type="button" id="copy-link"><i class="bi bi-link-45deg me-1"></i>Copy link</button>
   </div>
 </div>
 
-<div class="row">
+<div class="row g-4">
   <div class="col-lg-7">
-    {% for image in entry.images.all %}
-      <figure class="figure w-100">
-        <img src="{{ image.image.url }}" class="figure-img img-fluid rounded" alt="{{ entry.title }}">
-        {# The caption with the key attributes (FR-3.7) #}
-        <figcaption class="figure-caption">{{ entry.caption }}</figcaption>
-      </figure>
-    {% empty %}
-      <div class="no-photo rounded mb-2">no photo yet</div>
-      <p class="small text-muted">{{ entry.caption }}</p>
-    {% endfor %}
+    {% with images=entry.images.all %}
+      {% if images %}
+        {# The first photo is big. A click opens it in a window where it can be zoomed. #}
+        <div class="gallery-main mb-2" data-bs-toggle="modal" data-bs-target="#zoom-modal" title="Click to zoom">
+          <img id="main-photo" src="{{ images.0.image.url }}" alt="{{ images.0.alt_text|default:entry.title }}">
+        </div>
+        {% if images|length > 1 %}
+          <div class="gallery-thumbs d-flex flex-wrap gap-2 mb-2">
+            {% for image in images %}
+              <img src="{{ image.image.url }}" alt="{{ image.alt_text|default:entry.title }}" class="{% if forloop.first %}active{% endif %}" data-full="{{ image.image.url }}">
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% else %}
+        <div class="no-photo rounded-4 mb-2"><i class="bi bi-image me-1"></i> no photo yet</div>
+      {% endif %}
+    {% endwith %}
+    {# The caption with the key attributes (FR-3.7) #}
+    <p class="caption-line"><i class="bi bi-rulers me-1"></i>{{ entry.caption }}</p>
 
     {% if entry.personal_story %}
-      <h2 class="h5 mt-3">Personal story</h2>
-      <p>{{ entry.personal_story|linebreaksbr }}</p>
+      <div class="panel mt-4">
+        <h2 class="h5 mb-3"><i class="bi bi-book me-2"></i>The story</h2>
+        <div class="story">{{ entry.personal_story|linebreaksbr }}</div>
+      </div>
     {% endif %}
   </div>
 
   <div class="col-lg-5">
-    <h2 class="h5">Attributes</h2>
-    <table class="table table-sm">
-      {% for value in entry.values_in_order %}
-        <tr><th class="fw-normal text-muted">{{ value.definition.name }}</th><td>{{ value.display }}</td></tr>
-      {% endfor %}
-      {% if entry.colors.exists %}
-        <tr>
-          <th class="fw-normal text-muted">Colors</th>
-          <td>
-            {% for color in entry.colors.all %}
-              <span class="color-dot" style="background: {{ color.hex_code }}"></span>{{ color.name }}{% if not forloop.last %}, {% endif %}
-            {% endfor %}
-          </td>
-        </tr>
-      {% endif %}
-    </table>
+    <div class="panel mb-4">
+      <h2 class="h5">Attributes</h2>
+      <table class="table table-sm attr-table mb-0">
+        {% for value in entry.values_in_order %}
+          <tr><th>{{ value.definition.name }}</th><td>{{ value.display }}</td></tr>
+        {% endfor %}
+        {% if entry.colors.exists %}
+          <tr>
+            <th>Colors</th>
+            <td>
+              {% for color in entry.colors.all %}
+                <span class="color-dot" style="background: {{ color.hex_code }}"></span>{{ color.name }}{% if not forloop.last %}, {% endif %}
+              {% endfor %}
+            </td>
+          </tr>
+        {% endif %}
+      </table>
+    </div>
 
     {% if entry.tags.exists %}
-      <h2 class="h6">Tags</h2>
-      <p>
+      <div class="mb-4">
+        <h2 class="h6 text-muted text-uppercase small">Tags</h2>
         {# A click on a tag shows all entries with that tag. #}
         {% for tag in entry.tags.all %}
-          <a class="badge text-bg-secondary text-decoration-none me-1" href="{% url 'entry_list' %}?tag={{ tag.name|urlencode }}">{{ tag.name }}</a>
+          <a class="tag-pill" href="{% url 'entry_list' %}?tag={{ tag.name|urlencode }}">#{{ tag.name }}</a>
         {% endfor %}
-      </p>
+      </div>
     {% endif %}
 
-    <h2 class="h6">Production place{% if entry.place_name %}: {{ entry.place_name }}{% endif %}</h2>
-    {# The map reads the pin from these data attributes. #}
-    <div id="detail-map" class="map-box small-map"
-         data-lat="{{ entry.latitude|stringformat:'f' }}" data-lng="{{ entry.longitude|stringformat:'f' }}"></div>
+    <div class="panel">
+      <h2 class="h6 mb-2"><i class="bi bi-geo-alt me-1"></i>Production place{% if entry.place_name %}: {{ entry.place_name }}{% endif %}</h2>
+      {# The map reads the pin from these data attributes. #}
+      <div id="detail-map" class="map-box small-map"
+           data-lat="{{ entry.latitude|stringformat:'f' }}" data-lng="{{ entry.longitude|stringformat:'f' }}"></div>
+      <div class="small mt-2 d-flex gap-3">
+        <a href="{% url 'entry_json' entry.id %}"><i class="bi bi-filetype-json"></i> Data as JSON</a>
+      </div>
+    </div>
   </div>
 
-  {# The comments are a column of their own, so on a phone they come after the #}
-  {# fields and the map. On a big screen they stay on the left. #}
+  {# The comments come after the fields and the map, also on a phone. #}
   <div class="col-lg-7">
     {# Comments (FR-8.1). The id lets me jump here with "#comments". #}
-    <h2 class="h5 mt-4" id="comments">Comments ({{ comments|length }})</h2>
+    <h2 class="h5 mt-2" id="comments">Comments ({{ comments|length }})</h2>
     {% for comment in comments %}
-      <div class="border rounded p-2 mb-2">
+      <div class="comment">
         <div class="small text-muted d-flex justify-content-between">
           <span>
+            <i class="bi bi-person-circle"></i>
             <a href="{% url 'profile' comment.author.username %}">{{ comment.author.username }}</a>
             · {{ comment.created_at|date:"j M Y, H:i" }}
           </span>
@@ -100,35 +123,57 @@
             </form>
           {% endif %}
         </div>
-        <p class="mb-0">{{ comment.text|linebreaksbr }}</p>
+        <p class="mb-0 mt-1">{{ comment.text|linebreaksbr }}</p>
       </div>
     {% empty %}
       <p class="small text-muted">No comments yet.</p>
     {% endfor %}
 
     {% if comment_form %}
-      <form method="post" action="{% url 'add_comment' entry.id %}" class="mt-2 mb-4">
+      <form method="post" action="{% url 'add_comment' entry.id %}" class="mt-3 mb-4">
         {% csrf_token %}
         {% include "archive/_field.html" with field=comment_form.text %}
         <button class="btn btn-primary btn-sm">Add comment</button>
       </form>
+    {% elif user == entry.owner %}
+      <p class="small text-muted">This is your entry. Comments are for other people, you can tell your side in the story.</p>
     {% else %}
       <p class="small"><a href="{% url 'login' %}?next={{ request.path|urlencode }}">Log in</a> to write a comment.</p>
     {% endif %}
+  </div>
+</div>
+
+{% if related %}
+  <section class="mt-5">
+    <h2 class="h4 mb-3">More {{ entry.craft_type.name }} entries</h2>
+    <div class="row">
+      {% for entry in related %}
+        {% include "archive/_entry_card.html" %}
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+
+{# The zoom window for the photos. #}
+<div class="modal fade" id="zoom-modal" tabindex="-1" aria-label="Photo">
+  <div class="modal-dialog modal-xl modal-dialog-centered">
+    <div class="modal-content bg-dark">
+      <div class="modal-header border-0 py-2">
+        <div class="btn-group btn-group-sm">
+          <button class="btn btn-light" type="button" id="zoom-out" aria-label="Zoom out"><i class="bi bi-zoom-out"></i></button>
+          <button class="btn btn-light" type="button" id="zoom-reset">100%</button>
+          <button class="btn btn-light" type="button" id="zoom-in" aria-label="Zoom in"><i class="bi bi-zoom-in"></i></button>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="zoom-stage"><img id="zoom-photo" src="" alt=""></div>
+    </div>
   </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script>
-    // A small read only map with one pin for this entry (FR-5.2).
-    const box = document.getElementById("detail-map");
-    const point = [parseFloat(box.dataset.lat), parseFloat(box.dataset.lng)];
-    const detailMap = L.map("detail-map").setView(point, 8);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap contributors",
-    }).addTo(detailMap);
-    L.marker(point).addTo(detailMap);
-  </script>
+  <script src="{% static 'js/tiles.js' %}"></script>
+  <script src="{% static 'js/entry_detail.js' %}"></script>
 {% endblock %}

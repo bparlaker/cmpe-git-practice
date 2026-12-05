@@ -43,8 +43,13 @@ class CraftType(models.Model):
     """Level 3 of the tree, e.g. Kilim. It owns the list of fields (attributes)."""
 
     name = models.CharField(max_length=100, unique=True)
-    # The craft type always hangs under a level 2 category (a family).
-    category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="craft_types")
+    # Usually a craft type hangs under a level 2 category (a family). After the
+    # demo I made it optional: almost anything can be a craft, and a type that
+    # fits no family should not be forced into one. It only misses the help of
+    # the category (for example on the Browse page it is under "Other crafts").
+    category = models.ForeignKey(
+        Category, null=True, blank=True, on_delete=models.PROTECT, related_name="craft_types"
+    )
     description = models.TextField(blank=True)
     # Predefined types come from my seed data, the others are made by users.
     is_predefined = models.BooleanField(default=False)
@@ -60,6 +65,8 @@ class CraftType(models.Model):
 
     def path(self):
         # Full path for breadcrumbs: Textile Arts > Flat-woven Rugs > Kilim
+        if self.category is None:
+            return f"Other crafts > {self.name}"
         return f"{self.category} > {self.name}"
 
 
@@ -78,8 +85,11 @@ class AttributeDefinition(models.Model):
         (MULTIPLE, "Multiple choice"),
         (PERIOD, "Year or period"),
         (YES_NO, "Yes or no"),
-        (SHORT_TEXT, "Short name (max 100 characters)"),
     ]
+    # "Short name" (SHORT_TEXT) was a small free text field for names like the
+    # maker. The demo feedback was clear: it brings free text back. Since
+    # migration 0006 it is not offered any more and the old "Maker" fields
+    # are choices ("Made by"). The constant stays for old migrations.
 
     craft_type = models.ForeignKey(CraftType, on_delete=models.CASCADE, related_name="attributes")
     name = models.CharField(max_length=100)
@@ -170,7 +180,7 @@ class CraftEntry(models.Model):
             "id": self.pk,
             "title": self.title,
             "craft_type": self.craft_type.name,
-            "category": str(self.craft_type.category),
+            "category": str(self.craft_type.category) if self.craft_type.category else "Other crafts",
             "owner": self.owner.username,
             "place": {
                 "name": self.place_name,
@@ -323,6 +333,9 @@ class Report(models.Model):
     craft_type = models.ForeignKey(CraftType, null=True, blank=True, on_delete=models.CASCADE)
     tag = models.ForeignKey(Tag, null=True, blank=True, on_delete=models.CASCADE)
     reason = models.CharField(max_length=20, choices=REASONS)
+    # What exactly is wrong, in the reporter's words. Both user testers and the
+    # demo asked for it: with only a reason the admin had to guess.
+    details = models.TextField(blank=True, max_length=500)
     status = models.CharField(max_length=10, choices=STATUSES, default=OPEN)
     # What the admin did, for example "hidden" or "dismissed".
     admin_action = models.CharField(max_length=30, blank=True)
