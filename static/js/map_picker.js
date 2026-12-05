@@ -8,7 +8,7 @@ const placeInput = document.getElementById("id_place_name");
 
 // I start with the whole of Turkey on the screen.
 const map = L.map("map").setView([39.0, 35.0], 5);
-// The tiles come from tiles.js (CARTO, with OpenStreetMap as fallback).
+// The tiles come from tiles.js (Esri street map, OpenStreetMap as a second choice).
 addBaseTiles(map);
 
 let marker = null;

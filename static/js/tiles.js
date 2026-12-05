@@ -1,30 +1,27 @@
 // The base map for every map on the site.
-// In the demo on 01.12 the OpenStreetMap tile server answered "403" again, so
-// the map was empty. Now I use the CARTO "Voyager" tiles (made from
-// OpenStreetMap data, free for small sites, with attribution) and switch to
-// the OpenStreetMap tiles if CARTO fails. One file, so all three maps
-// (entry form, entry page, map page) behave the same.
+// In the demo on 01.12 the OpenStreetMap tile server answered "403". Then I
+// tried CARTO, but CARTO now answers with an "API KEY REQUIRED" picture
+// (status 200, so Leaflet sees no error and cannot switch). Lesson: a broken
+// tile server often still sends a picture, so "switch on error" is not enough.
+// Now the default is the Esri street map (no key needed, with attribution),
+// and a small button on the map switches to OpenStreetMap. One file, so all
+// three maps (entry form, entry page, map page) behave the same.
 
 function addBaseTiles(map) {
-  const carto = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    subdomains: "abcd",
-    maxZoom: 19,
-  });
+  const esri = L.tileLayer(
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+    {
+      attribution: "Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, USGS, &copy; OpenStreetMap contributors",
+      maxZoom: 19,
+    }
+  );
   const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     maxZoom: 19,
   });
 
-  let errors = 0;
-  carto.on("tileerror", function () {
-    errors += 1;
-    // A few broken tiles can happen, but many mean the server blocks us.
-    if (errors === 4) {
-      map.removeLayer(carto);
-      osm.addTo(map);
-    }
-  });
-  carto.addTo(map);
-  return carto;
+  esri.addTo(map);
+  // The user can switch if one of the two does not load.
+  L.control.layers({ "Street map (Esri)": esri, OpenStreetMap: osm }, null, { position: "topright" }).addTo(map);
+  return esri;
 }
