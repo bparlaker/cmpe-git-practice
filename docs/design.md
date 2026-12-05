@@ -1,6 +1,6 @@
-# Design (as implemented for the MVP)
+# Design (as implemented)
 
-This page shows the design as it is in the code now. The first design from Milestone 1 is on the wiki: [Domain Model](https://github.com/bparlaker/cmpe-git-practice/wiki/Domain-Model), [Use Cases](https://github.com/bparlaker/cmpe-git-practice/wiki/Use-Cases) and [Mockups](https://github.com/bparlaker/cmpe-git-practice/wiki/Mockups). The changes since then are listed at the end.
+This page shows the design as it is in the code now (final release, after the MVP demo feedback). The first design from Milestone 1 is on the wiki: [Domain Model](https://github.com/bparlaker/cmpe-git-practice/wiki/Domain-Model), [Use Cases](https://github.com/bparlaker/cmpe-git-practice/wiki/Use-Cases) and [Mockups](https://github.com/bparlaker/cmpe-git-practice/wiki/Mockups). The changes since then are listed at the end.
 
 ## 1. Architecture
 
@@ -11,7 +11,7 @@ flowchart LR
     subgraph Render
         D[Django app<br/>gunicorn + WhiteNoise] --> P[(PostgreSQL<br/>data and photos)]
     end
-    B -->|map tiles, place search| O[OpenStreetMap<br/>and Nominatim]
+    B -->|map tiles, place search| O[CARTO / OpenStreetMap tiles<br/>and Nominatim]
 ```
 
 - **Django (MTV):** `archive/models.py` (model), `templates/` (template), `archive/views.py` (view, the pages) and `archive/api.py` (the REST API).
@@ -19,7 +19,7 @@ flowchart LR
 - **Database:** SQLite on my computer, PostgreSQL in Docker and on Render. The `DATABASE_URL` variable decides which one.
 - **Photos:** saved in the database too (`archive/storage.py`, table `StoredFile`), not on the disk. The free Render plan resets the disk when the server sleeps, the database is kept.
 - **Static files:** WhiteNoise serves the CSS and JavaScript. Bootstrap, Leaflet and Swagger UI come from a CDN.
-- **Map:** Leaflet with OpenStreetMap tiles. The place search uses Nominatim.
+- **Map:** Leaflet with CARTO tiles (made from OpenStreetMap data). If CARTO does not answer, `static/js/tiles.js` switches to the OpenStreetMap tiles. The place search and the place name after a tap on the map use Nominatim.
 
 ## 2. Data model
 
@@ -35,6 +35,7 @@ classDiagram
         name
         description
         is_predefined
+        still_practiced
         path()
     }
     class AttributeDefinition {
@@ -53,10 +54,33 @@ classDiagram
         longitude
         place_name
         personal_story
+        video_url
+        has_parts
         is_hidden
         created_at
         caption()
+        video_embed_url()
         to_dict()
+    }
+    class EntryPart {
+        name
+        piece_count
+        width
+        length
+        depth
+        diameter
+        patterns
+        size_text()
+    }
+    class Material {
+        name
+    }
+    class Technique {
+        name
+    }
+    class Story {
+        text
+        created_at
     }
     class AttributeValue {
         number
@@ -66,6 +90,8 @@ classDiagram
     }
     class EntryImage {
         image
+        alt_text
+        taken_on
     }
     class Color {
         name
@@ -81,13 +107,14 @@ classDiagram
     }
     class Report {
         reason
+        details
         status
         admin_action
     }
     class User
 
     Category "1" --> "0..*" Category : children
-    Category "1" --> "0..*" CraftType
+    Category "0..1" --> "0..*" CraftType
     CraftType "1" *-- "1..*" AttributeDefinition
     CraftType "1" --> "0..*" CraftEntry
     User "1" --> "0..*" CraftEntry : owner
@@ -98,6 +125,12 @@ classDiagram
     CraftEntry "0..*" --> "0..*" Color
     CraftEntry "0..*" --> "0..*" Tag
     CraftEntry "1" *-- "0..*" Comment
+    CraftEntry "1" *-- "0..*" EntryPart
+    EntryPart "0..*" --> "0..*" Material
+    EntryPart "0..*" --> "0..*" Technique
+    EntryPart "0..*" --> "0..*" Color
+    CraftEntry "1" *-- "0..*" Story
+    User "1" --> "0..*" Story : author
     User "1" --> "0..*" Comment : author
     User "1" --> "0..*" Report : reporter
     Report "0..*" --> "0..1" CraftEntry
@@ -105,7 +138,9 @@ classDiagram
     Report "0..*" --> "0..1" Tag
 ```
 
-- The filled diamond is composition: when an entry is deleted, its values, photos and comments are deleted too (`on_delete=CASCADE`).
+- The filled diamond is composition: when an entry is deleted, its values, photos, parts, stories and comments are deleted too (`on_delete=CASCADE`).
+- A craft type without a family is shown under "Other crafts" (`category` can be empty).
+- The dimensions of a part are saved in cm, like every measurement. Materials and techniques are short names that users can add (like tags), so the same "wool" is used by every part.
 - A `CraftType` cannot be deleted while it still has entries (`on_delete=PROTECT`).
 - A `Report` points to exactly one thing: an entry, a craft type or a tag.
 
@@ -157,3 +192,15 @@ stateDiagram-v2
 7. **No approval status for craft types.** A new craft type can be used right away. Duplicates are prevented by the similar name warning, wrong types are reported to the admin.
 8. **No area unit.** m² is not in the unit list, because no craft type uses it yet.
 9. **Photos in the database.** Uploaded photos were saved in a `media` folder on the disk and were lost when the free Render server slept. Now a small storage class saves them in the `StoredFile` table. The URLs (`/media/...`) did not change.
+
+## 6. Changes after the MVP demo (final release)
+
+10. **"Made by" instead of a free "Maker" text.** The demo asked why there is a free text field for the maker. The short text data type is gone: a migration turned the old Maker and Artist fields into a "Made by" choice (a family member, a village weaver or maker, a workshop or master, a known artist, unknown) and mapped the old values. Now the only free text is the story again.
+11. **Craft type without a family.** Not every craft fits a family, so `CraftType.category` can be empty and the type is listed under "Other crafts".
+12. **Parts (`EntryPart`).** An object can be described as a whole or by its parts (a set of cushions, a costume, a tent). Each part has its own piece count, dimensions, materials, techniques, colors and patterns.
+13. **Stories of other people (`Story`).** Other users can add their own story under an entry, and `/stories/` shows all stories. The owner's story stays in `personal_story`.
+14. **Photos:** each photo has an alt text and the date it was taken, the gallery has a zoom.
+15. **Reports with a text** (`Report.details`) and **no comments on your own entry**.
+16. **Location search:** a place name filter and a map area filter (`area=south,west,north,east`).
+17. **Smaller additions from the other demos:** a video link, "still made today?" on the craft type, colors as swatches with their code, more dimensions for Çini (thickness, diameter).
+18. **Numbers with a comma:** "1,5" is read as 1.5, and the number boxes are text boxes with a decimal keyboard on phones.
