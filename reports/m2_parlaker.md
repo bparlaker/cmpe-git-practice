@@ -273,7 +273,7 @@ On 29.11 I loaded 8 pages of the deployed site 5 times each in the browser (home
 The protocol (tasks, what I note, success criteria) is in [docs/user-tests.md](https://github.com/bparlaker/cmpe-git-practice/blob/main/docs/user-tests.md).
 
 - **Walkthrough (30.11, not a user test):** the six tasks were done on the live site with an AI assistant using the browser (see AI_USAGE.md), on a phone-sized screen and with a normal test account. All tasks could be finished, sign up was only checked because it needs a real password. It found 7 problems, mostly for phones (5 of them are fixed in #54, the other 2 are planned for the final release): the search results start below a long filter form, step 1 of "Add entry" shows many empty families, the required map pin is at the end of a long form, small checkboxes, comments before the fields on the entry page, a menu button without a label for screen readers, and no field in the report form to say which value is wrong. Details are in [docs/user-tests.md](https://github.com/bparlaker/cmpe-git-practice/blob/main/docs/user-tests.md).
-- **Tests with real people (after #54):** two testers, one on a laptop and one in phone view, did the six tasks alone on the live site. Both finished all tasks, 7 of the 12 with some trouble. Both missed a text box in the report form. The real users also found problems that the walkthrough and the unit tests did not: "1,5" with a comma drops the filters, an English "403 CSRF verification failed" page on login, a tap on the map does not fill in the place name, and the length filter is hidden until a craft type is chosen. The fixes are planned for the final release, with the comma and the report text box first. Details are in [docs/user-tests.md](https://github.com/bparlaker/cmpe-git-practice/blob/main/docs/user-tests.md).
+- **Tests with real people (after #54):** two testers, one on a laptop and one in phone view, did the six tasks alone on the live site. Both finished all tasks, 6 of the 12 with some trouble. Both missed a text box in the report form. The real users also found problems that the walkthrough and the unit tests did not: "1,5" with a comma drops the filters, an English "403 CSRF verification failed" page on login, a tap on the map does not fill in the place name, and the length filter is hidden until a craft type is chosen. The fixes are planned for the final release, with the comma and the report text box first. Details are in [docs/user-tests.md](https://github.com/bparlaker/cmpe-git-practice/blob/main/docs/user-tests.md).
 
 ## 7. Installation
 
@@ -313,22 +313,65 @@ python manage.py runserver
 
 ## 8. Milestone Review
 
-This section is updated after the demo on 01.12 with the feedback, and submitted on its own Moodle assignment.
+Written after the demo on 01.12, with the feedback I got there. Submitted on its own Moodle assignment.
 
-- **Project status:** all *Must* and *Should* requirements work except the ones marked partial in section 4. The site is deployed and dockerized.
-- **Requirements addressed:** see section 4, with links to the code, the tests and the live site.
+- **Project status:**
+    - **Works:** the core workflow end to end on the deployed site: choose a craft type, fill in only its fields with units, colors, patterns, tags and a map pin, then browse, search and filter by these fields across units, comment, and report wrong data to the admin. JSON export and a REST API with Swagger. Dockerized, 57 unit tests on GitHub Actions.
+    - **Does not work well yet:** the points from the user tests in 6.3 (a decimal comma in the number filters, no text box in the report form, an unclear CSRF error page, the place name after a map tap), and the points from the demo below (no parts for multipart crafts, a craft type must hang under a family, few dimension types).
+    - **Changed since Milestone 1:** see 2.2.
+- **Requirements addressed:** all *Must* and *Should* requirements, with links to the code, the test and the live page for each one in [section 4](#4-requirement-status). Partial: FR-2.5, FR-3.7, FR-5.1, NFR-2 and NFR-5, with the reason in the same table.
 - **Deferred or dropped:**
-    - FR-2.5 for attribute names: deferred to the final release. Craft type names were more important, because duplicate craft types split the archive.
+    - FR-2.5 for attribute names: deferred to the final release. Craft type names came first, because duplicate craft types split the archive.
+    - NFR-5 (Docker on a clean machine): the files are ready, the test on a clean machine is deferred to the final release.
 - **Design changes:** see 2.2 and [docs/design.md](https://github.com/bparlaker/cmpe-git-practice/blob/main/docs/design.md) section 5.
-- **Test coverage:** see 6.1. The server side is well covered, the JavaScript is not.
-- **Deployment:** https://local-art-archive.onrender.com, dockerized. Known issue on the free Render plan: the first page after a quiet time takes up to a minute. Uploaded photos were lost when the server slept, since #51 they are saved in the database.
-- **Reflection:** the part I am happiest with is the form that changes with the craft type, together with the units and the "did you mean" tags, because it follows the idea from class that an entry should be structured data and not free text. What went worse is that I tested too late on the real site. The lost photos, the blocked map and the phone layout only showed up there, although all unit tests passed. The user tests showed the same: both testers finished every task, but things like a decimal comma or an English error page I would never have found alone. Until 28.11 I also committed directly to `main`. For the final milestone I will use branches and pull requests from the start, try every change on the live site and on a phone before I merge, and run a short user test earlier, not at the end.
-- **Plan to the final milestone:** user manual and screenshots on the wiki, attribute name suggestions (FR-2.5), page speed with more data, three API scenarios with cURL, v0.9 pre-release on 06.12, final report.
-- **AI usage summary:** full details are in [AI_USAGE.md](https://github.com/bparlaker/cmpe-git-practice/blob/main/AI_USAGE.md).
+- **Test coverage:** see 6.1. The server side is covered by 57 unit tests, one or more for every user story. Not covered: the JavaScript (map pin, place search, tag suggestions while typing), because it runs only in the browser and I have no browser tests yet. It was checked by hand and in the user tests.
+- **Deployment:** https://local-art-archive.onrender.com, dockerized (Dockerfile and docker-compose.yml). Known issues: on the free Render plan the first page after a quiet time takes up to a minute. Photos were lost when the server slept, since #51 they are saved in the database. The OpenStreetMap tiles were blocked until #53, and the map showed a 403 error again in the demo, so I will find the cause and add a fallback before the final demo.
+- **Feedback from the demo (01.12):**
+    - **Data model:**
+        - A craft can have **parts** (for example the parts of a costume or a tent). Each part needs its own dimensions, materials, technique, colors and patterns, not only a photo. Today an entry has one set of fields.
+        - **Dimensions** need more types: depth, diameter and radius, not only width, length and weight.
+        - A new craft type should **not have to hang under a family**. Almost anything can be a craft (also coins or weapons). A type without a category is allowed, it only does not get the help of a category (for example default fields).
+        - What is on the object, how and by whom it was made, is important. The "short name" type and the free "Maker" field are questioned, because they bring free text back.
+        - The object must be described in detail and in a structured way, and it must be possible to find it. It should also be clear what counts as a craft and what does not.
+    - **Stories and community:**
+        - The personal story must be a real, longer story, not one or two sentences. Other users should also be able to add their own story to a craft.
+        - A user should not comment on their own entry. Demo comments must be realistic and related.
+    - **Interface:**
+        - The map showed a 403 error during the demo. Everything must work in the final demo.
+        - The report form needs a text box to explain what is wrong.
+        - Photos: more than one per entry in the page, zoom in and out, and an alt text when uploading.
+        - The period field should use a placeholder instead of the "for example" help text, and offer a year, an exact date or "unknown".
+        - Search should be more dynamic and also find related entries, and a search by location is missing.
+    - **Demo:** tell the scenario like to a customer, not the pages. Finish each step before explaining it and do not break the flow. Prepare the inputs and paste them, but enter at least one entry live. Use crafts that I know well and that are fully defined.
+- **Ideas from the other demos that I will use** (I took notes during all presentations, and some comments to others fit my project too):
+    - **Data:** describe a craft as a whole or by parts, with a piece count; each part with its own name, description, materials, technique, tools, colors and patterns; suggestions for materials and tools with an "add new" option; separate fields for cultural information and distinguishing features; "is it still practiced?" (yes / no / unknown); a short description that really says what the object is, useful when the photo is not clear; the date the photo was taken; a link to a video (for example YouTube).
+    - **Colors:** a color picker with the color code, and the color name next to each color.
+    - **Location:** search by location, and a region instead of one exact pin when the place is not exact. Place names change over time, so the coordinates are kept, not only the name.
+    - **Community:** user profiles with their entries, follow and unfollow, a timeline of the people you follow, a "your updates" notification area, a page with all stories, save as favourite and a "copy link" button.
+    - **Admin:** a custom admin page for reports and content, instead of only the Django admin. No approval step for every entry, it would be a bottleneck.
+    - **Compare:** compare two crafts side by side.
+- **Reflection:** the build taught me things the plan did not show.
+    - The plan was about pages and fields, but the demo showed that the real question is the **object**: parts, dimensions, who made it and how. My model has one flat set of fields per entry, so a multipart craft cannot be described. I would not have seen this from the requirements alone.
+    - A category tree looked natural in the plan, but forcing every craft type under a family is a restriction, not a help.
+    - All unit tests passed while the photos disappeared, the map was blocked and real users stumbled on a decimal comma. Passing tests is not the same as a working site. I need to try every change on the live site and on a phone, and test with people earlier.
+    - Until 28.11 I committed directly to `main`, and most work came in the last days. Small daily pull requests are better, and the commit history shows it.
+- **Plan to the final milestone** (code freeze 06.12, demo 08.12, report 11.12), most important first:
+    1. The map works every time on the live site, and a cleaner, more customer-facing look for all pages.
+    2. A text box in the report form, a comma in the number filters, a clear CSRF error page, no comments on your own entry.
+    3. Craft types without a family (FR-2.1, FR-2.3), a short description for every entry, "is it still practiced?", cultural information and distinguishing features.
+    4. Parts for multipart crafts, each part with its own dimensions, materials, technique, colors and patterns (new requirement, design change).
+    5. More dimension types (depth, diameter, radius), a better period field (year, exact date or unknown), no free "short name" type for the maker.
+    6. Several stories per craft and a stories page, longer and realistic stories and comments in the demo data.
+    7. Several photos with zoom, alt text and the date taken, a video link.
+    8. Location-based search, related entries, attribute name suggestions (FR-2.5).
+    9. Profiles with follow, a timeline and favourites, a custom admin page, compare two crafts, if time allows after 1 to 8.
+    10. User manual on the wiki, Docker on a clean machine, v0.9 pre-release on 06.12, final report on 11.12.
+    - Small pull requests every day until the code freeze, each with tests.
+- **AI usage summary for this period:** full details are in [AI_USAGE.md](https://github.com/bparlaker/cmpe-git-practice/blob/main/AI_USAGE.md).
     - **Tool:** Claude (Anthropic) in the Claude desktop app. It also made the commits, pull requests and wiki edits in the browser while I was logged in. It never saw my passwords or secrets.
-    - **What it helped with and reliance:** major generation for the code, the tests, the docs, this report, the demo data and the demo video. Partial generation for the presentation notes.
-    - **How I validated it:** 57 unit tests in GitHub Actions, every requirement linked to its code, test and live page (section 4), and the tests with real people. The AI walkthrough of the user test tasks is labelled as not a user test.
-    - **What I modified and why:** photos in the database instead of a paid storage service, real photos with a free license instead of drawn ones, the 5 easy phone fixes now and the 2 bigger ones in the final release, and a simpler writing style.
+    - **What it helped with and reliance:** major generation for the code, the tests, the docs, this report, the demo data and the demo video. Partial generation for the demo script and the preparation notes. The demo feedback above is from my own notes in class.
+    - **How I validated it:** 57 unit tests in GitHub Actions, every requirement linked to its code, test and live page (section 4), the tests with real people, and the demo. The AI walkthrough of the user test tasks is labelled as not a user test.
+    - **What I modified and why:** photos in the database instead of a paid storage service, real photos with a free license instead of drawn ones, the 5 easy phone fixes before the demo and the 2 bigger ones in the final release, a simpler writing style, and the final plan above from the demo feedback.
 
 ## 9. Individual contributions
 
