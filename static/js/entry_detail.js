@@ -14,6 +14,7 @@ document.querySelectorAll(".gallery-thumbs img").forEach(function (thumb) {
   thumb.addEventListener("click", function () {
     mainPhoto.src = thumb.dataset.full;
     mainPhoto.alt = thumb.alt;
+    document.getElementById("photo-caption").textContent = thumb.dataset.caption;
     document.querySelectorAll(".gallery-thumbs img").forEach((t) => t.classList.remove("active"));
     thumb.classList.add("active");
   });
