@@ -11,7 +11,7 @@ flowchart LR
     subgraph Render
         D[Django app<br/>gunicorn + WhiteNoise] --> P[(PostgreSQL<br/>data and photos)]
     end
-    B -->|map tiles, place search| O[CARTO / OpenStreetMap tiles<br/>and Nominatim]
+    B -->|map tiles, place search| O[Esri / OpenStreetMap tiles<br/>and Nominatim]
 ```
 
 - **Django (MTV):** `archive/models.py` (model), `templates/` (template), `archive/views.py` (view, the pages) and `archive/api.py` (the REST API).
@@ -19,7 +19,7 @@ flowchart LR
 - **Database:** SQLite on my computer, PostgreSQL in Docker and on Render. The `DATABASE_URL` variable decides which one.
 - **Photos:** saved in the database too (`archive/storage.py`, table `StoredFile`), not on the disk. The free Render plan resets the disk when the server sleeps, the database is kept.
 - **Static files:** WhiteNoise serves the CSS and JavaScript. Bootstrap, Leaflet and Swagger UI come from a CDN.
-- **Map:** Leaflet with CARTO tiles (made from OpenStreetMap data). If CARTO does not answer, `static/js/tiles.js` switches to the OpenStreetMap tiles. The place search and the place name after a tap on the map use Nominatim.
+- **Map:** Leaflet with the Esri street map tiles, and a button on every map to switch to the OpenStreetMap tiles (`static/js/tiles.js`). The OpenStreetMap server blocked the site in the MVP demo (403), and CARTO now needs an API key, so I do not depend on only one tile server. The place search and the place name after a tap on the map use Nominatim.
 
 ## 2. Data model
 
