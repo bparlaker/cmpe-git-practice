@@ -8,10 +8,20 @@
 <div class="section-title mb-3">
   <div>
     <h1 class="h2 mb-1">Map of all entries</h1>
-    <p class="text-muted mb-0">Every pin is the place where a craft was made. Click a pin to open the entry.</p>
+    <p class="text-muted mb-0">Every pin is the place where a craft was made. Go to a region and search only there.</p>
   </div>
   <a class="btn btn-outline-primary btn-sm" href="{% url 'entry_list' %}"><i class="bi bi-search me-1"></i>Search instead</a>
 </div>
+{# Location search (demo feedback): find a place, then list the entries in the visible area. #}
+<div class="map-toolbar mb-2">
+  <div class="input-group">
+    <span class="input-group-text"><i class="bi bi-geo"></i></span>
+    <input type="text" id="map-place" class="form-control" placeholder="Go to a place, for example Cappadocia" aria-label="Go to a place">
+    <button type="button" class="btn btn-outline-secondary" id="map-place-go">Go</button>
+  </div>
+  <a class="btn btn-accent" id="search-area" href="{% url 'entry_list' %}"><i class="bi bi-bounding-box me-1"></i>List the entries in this area</a>
+</div>
+<p class="small text-muted mb-2" id="area-count" aria-live="polite"></p>
 <div id="all-map" class="map-box big-map shadow-sm"></div>
 {# Django writes the list of points as JSON in a safe way with json_script. #}
 {{ points|json_script:"points-data" }}
@@ -19,29 +29,5 @@
 {% block scripts %}
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="{% static 'js/tiles.js' %}"></script>
-  <script>
-    const points = JSON.parse(document.getElementById("points-data").textContent);
-    const allMap = L.map("all-map").setView([39.0, 35.0], 6);
-    addBaseTiles(allMap);
-
-    const bounds = [];
-    points.forEach(function (p) {
-      // I build the popup with DOM elements instead of an HTML string, so a
-      // title with special characters cannot break the page.
-      const popup = document.createElement("div");
-      const link = document.createElement("a");
-      link.href = p.url;
-      link.textContent = p.title;
-      link.className = "fw-semibold";
-      popup.appendChild(link);
-      popup.appendChild(document.createElement("br"));
-      popup.appendChild(document.createTextNode(p.type));
-      L.marker([p.lat, p.lng]).addTo(allMap).bindPopup(popup);
-      bounds.push([p.lat, p.lng]);
-    });
-    // Show all pins at once.
-    if (bounds.length > 1) {
-      allMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 9 });
-    }
-  </script>
+  <script src="{% static 'js/map_all.js' %}"></script>
 {% endblock %}

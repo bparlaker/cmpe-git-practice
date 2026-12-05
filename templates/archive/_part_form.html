@@ -1,0 +1,34 @@
+{# One part of a multipart object. Used for the saved parts and, with __prefix__, as the template for new ones. #}
+<div class="part-form" data-part>
+  {{ pf.id }}
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h3 class="h6 mb-0"><i class="bi bi-puzzle me-1"></i>Part</h3>
+    {% if pf.DELETE %}
+      <label class="small text-muted remove-part">{{ pf.DELETE }} Remove this part</label>
+    {% endif %}
+  </div>
+  {% for error in pf.non_field_errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+  <div class="row g-2">
+    <div class="col-sm-8">{% include "archive/_field.html" with field=pf.name %}</div>
+    <div class="col-sm-4">{% include "archive/_field.html" with field=pf.piece_count %}</div>
+  </div>
+  <div class="form-label mb-1">Dimensions <span class="small text-muted">(fill in the ones that fit)</span></div>
+  <div class="row g-2 mb-3 part-dimensions">
+    <div class="col-6 col-md"><input type="text" inputmode="decimal" name="{{ pf.width.html_name }}" id="{{ pf.width.id_for_label }}" value="{{ pf.width.value|default_if_none:'' }}" class="form-control" placeholder="width" aria-label="Width"></div>
+    <div class="col-6 col-md"><input type="text" inputmode="decimal" name="{{ pf.length.html_name }}" id="{{ pf.length.id_for_label }}" value="{{ pf.length.value|default_if_none:'' }}" class="form-control" placeholder="length" aria-label="Length"></div>
+    <div class="col-6 col-md"><input type="text" inputmode="decimal" name="{{ pf.depth.html_name }}" id="{{ pf.depth.id_for_label }}" value="{{ pf.depth.value|default_if_none:'' }}" class="form-control" placeholder="depth" aria-label="Depth"></div>
+    <div class="col-6 col-md"><input type="text" inputmode="decimal" name="{{ pf.diameter.html_name }}" id="{{ pf.diameter.id_for_label }}" value="{{ pf.diameter.value|default_if_none:'' }}" class="form-control" placeholder="diameter" aria-label="Diameter"></div>
+    <div class="col-12 col-md-2">{{ pf.unit }}</div>
+    {% for error in pf.width.errors %}<div class="col-12 text-danger small">Width: {{ error }}</div>{% endfor %}
+    {% for error in pf.length.errors %}<div class="col-12 text-danger small">Length: {{ error }}</div>{% endfor %}
+    {% for error in pf.depth.errors %}<div class="col-12 text-danger small">Depth: {{ error }}</div>{% endfor %}
+    {% for error in pf.diameter.errors %}<div class="col-12 text-danger small">Diameter: {{ error }}</div>{% endfor %}
+  </div>
+  <div class="row g-2">
+    <div class="col-md-6">{% include "archive/_field.html" with field=pf.materials_text %}</div>
+    <div class="col-md-6">{% include "archive/_field.html" with field=pf.techniques_text %}</div>
+  </div>
+  {% include "archive/_field.html" with field=pf.patterns %}
+  <div class="form-label mb-1">Colors of this part</div>
+  <div class="choice-list choice-list-sm">{{ pf.colors }}</div>
+</div>

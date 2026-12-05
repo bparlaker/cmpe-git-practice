@@ -9,7 +9,7 @@ I can run it many times, it does not create duplicates (get_or_create).
 from django.core.management.base import BaseCommand
 
 from archive.models import AttributeDefinition as A
-from archive.models import Category, Color, CraftType, Tag
+from archive.models import Category, Color, CraftType, Material, Tag, Technique
 
 # Level 1 (domain) -> list of level 2 (families)
 CATEGORY_TREE = {
@@ -124,6 +124,20 @@ CRAFT_TYPES = {
 }
 
 
+# Is the craft still made today? Only set when the admin has not chosen yet.
+STILL_PRACTICED = {"Kilim": "yes", "Ebru": "yes", "Çini": "yes", "Miniature": "rare"}
+
+# The first names for the materials and techniques of parts. Users can add more.
+MATERIALS = [
+    "wool", "goat hair", "cotton", "silk", "linen", "felt", "clay", "quartz paste",
+    "glaze", "paper", "gold leaf", "copper", "tin", "walnut wood", "leather",
+]
+TECHNIQUES = [
+    "slit tapestry", "cicim", "zili", "sumak", "knotting", "embroidery",
+    "underglaze painting", "hand painting", "marbling", "hammering", "carving", "felting",
+]
+
+
 class Command(BaseCommand):
     help = "Loads the category tree, colors, tags and predefined craft types."
 
@@ -163,5 +177,12 @@ class Command(BaseCommand):
                         "order": order,
                     },
                 )
+
+        for type_name, value in STILL_PRACTICED.items():
+            CraftType.objects.filter(name=type_name, still_practiced="unknown").update(still_practiced=value)
+        for name in MATERIALS:
+            Material.objects.get_or_create(name=name)
+        for name in TECHNIQUES:
+            Technique.objects.get_or_create(name=name)
 
         self.stdout.write(self.style.SUCCESS("Initial data is loaded."))

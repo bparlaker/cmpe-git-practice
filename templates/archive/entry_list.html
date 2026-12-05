@@ -7,12 +7,22 @@
 {# "#results": after a search the page opens at the results, not at the top of the long form. #}
 <form method="get" action="#results" id="search-form" class="panel mb-4">
   <div class="row g-2">
-    <div class="col-md-4">{{ form.q.label_tag }} {{ form.q }}</div>
+    <div class="col-md-3">{{ form.q.label_tag }} {{ form.q }}</div>
     {# Changing the craft type reloads the page, so its own filters appear. #}
-    <div class="col-md-4">{{ form.craft_type.label_tag }} {{ form.craft_type }}</div>
-    <div class="col-md-4">{{ form.color.label_tag }} {{ form.color }}</div>
+    <div class="col-md-3">{{ form.craft_type.label_tag }} {{ form.craft_type }}</div>
+    <div class="col-md-3">{{ form.color.label_tag }} {{ form.color }}</div>
+    <div class="col-md-3">{{ form.place.label_tag }} {{ form.place }}</div>
   </div>
-  {{ form.tag }}
+  {{ form.tag }}{{ form.area }}
+  {% if form.area.value %}
+    <p class="small mt-2 mb-0">
+      <i class="bi bi-bounding-box"></i> Only entries inside the map area you chose.
+      <a href="{% url 'map' %}">Choose another area</a>
+    </p>
+    {% for error in form.area.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+  {% else %}
+    <p class="small text-muted mt-2 mb-0"><i class="bi bi-map"></i> You can also <a href="{% url 'map' %}">search an area on the map</a>.</p>
+  {% endif %}
 
   {% if form.filter_rows %}
     <div class="row g-2 mt-2">

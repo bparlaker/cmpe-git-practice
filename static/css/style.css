@@ -288,6 +288,118 @@ a { text-underline-offset: 2px; }
   vertical-align: middle;
 }
 
+/* ---------- Final release part 2 ---------- */
+
+/* Color boxes as round swatches in their own color (ColorCheckboxes in forms.py). */
+input.swatch {
+  appearance: none;
+  -webkit-appearance: none;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px !important;
+  border-radius: 50%;
+  background: var(--swatch);
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  display: grid;
+  place-content: center;
+}
+input.swatch:checked {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--laa-indigo);
+}
+input.swatch:checked::after {
+  content: "\2713";
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.8);
+}
+input.swatch:focus-visible { outline: 2px solid var(--laa-red); outline-offset: 3px; }
+.choice-list-sm div { columns: 2; font-size: 0.9rem; }
+.choice-list-sm label { white-space: nowrap; }
+@media (min-width: 1200px) { .choice-list-sm div { columns: 3; } }
+
+/* "As one object / by its parts" as two options side by side, like cards. */
+.radio-choices > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.radio-choices label {
+  display: flex; align-items: center; gap: 8px;
+  border: 1px solid var(--laa-line); border-radius: 10px;
+  padding: 8px 14px; cursor: pointer; background: #fff;
+}
+.radio-choices label:has(input:checked) { border-color: var(--laa-indigo); box-shadow: 0 0 0 1px var(--laa-indigo); }
+
+/* Parts of a multipart object, on the form and on the entry page. */
+.part-form {
+  border: 1px dashed var(--laa-line);
+  border-left: 4px solid var(--laa-indigo);
+  border-radius: 10px;
+  padding: 14px 16px 4px;
+  margin-bottom: 14px;
+  background: var(--laa-cream);
+}
+.part-form.part-removed { opacity: 0.45; }
+.remove-part { cursor: pointer; }
+.part-card {
+  border-left: 4px solid var(--laa-indigo);
+  background: var(--laa-cream);
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+}
+.part-facts { list-style: none; padding: 0; margin: 0; font-size: 0.92rem; }
+.part-facts li { margin: 2px 0; }
+.part-facts .bi { color: var(--laa-muted); margin-right: 4px; }
+
+/* Photos on the edit page: the small photo next to its text and date. */
+.photo-row { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 12px; }
+.photo-row-thumb { width: 96px; height: 72px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
+.photo-caption { font-style: italic; }
+
+/* Stories of other people. */
+.story-card {
+  background: #fff;
+  border: 1px solid var(--laa-line);
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin-bottom: 12px;
+}
+.story-card blockquote {
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1.02rem;
+  line-height: 1.6;
+  border-left: 3px solid var(--laa-red);
+  padding-left: 12px;
+  margin: 0 0 8px;
+}
+.story-thumb img, .story-thumb .no-photo {
+  width: 96px; height: 96px; object-fit: cover; border-radius: 10px; display: block; aspect-ratio: auto;
+}
+details > summary { list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+
+/* Related search: values on the entry page are links to similar entries. */
+.value-link { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.value-link:hover { color: var(--laa-red); }
+
+/* "Still made today?" */
+.practiced-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  background: var(--laa-sand);
+  color: var(--laa-ink);
+}
+.practiced-yes { background: #e3efe0; color: #2f5d2e; }
+.practiced-rare { background: #f6ead0; color: #7a5a12; }
+.practiced-no { background: #f1dcd6; color: var(--laa-red-dark); }
+
+/* Location search on the map page. */
+.map-toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+.map-toolbar .input-group { flex: 1 1 320px; }
+
 /* ---------- Phone screens (issue #35) ---------- */
 
 /* On the craft type form the table can scroll sideways, so the inputs
@@ -313,4 +425,7 @@ a { text-underline-offset: 2px; }
   .map-box { height: 300px; }
   .big-map { height: 440px; }
   .stat .num { font-size: 1.5rem; }
+  .choice-list-sm div { columns: 2; }
+  .radio-choices label { width: 100%; }
+  .photo-row { flex-direction: column; }
 }

@@ -16,7 +16,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
-from .models import Color, Comment, CraftEntry, CraftType, Report, StoredFile, Tag
+from .models import Color, Comment, CraftEntry, CraftType, EntryPart, Material, Report, Story, StoredFile, Tag
 from .similar import similar_names
 from .units import from_base, to_base
 
@@ -710,3 +710,186 @@ class DemoFeedbackTests(KilimTestData):
         first = self.add_kilim(title="Kilim one")
         self.add_kilim(title="Kilim two")
         self.assertContains(self.client.get(first.get_absolute_url()), "Kilim two")
+
+
+class FinalPartTwoTests(KilimTestData):
+    """
+    The bigger changes from the demo feedback and the ideas from the other
+    demos: parts, stories of other users, photo texts, location search,
+    related search, video link and "still made today".
+    """
+
+    def parts_data(self, *parts):
+        # The POST data of the part formset, like the browser sends it.
+        data = {
+            "has_parts": "True",
+            "parts-TOTAL_FORMS": str(len(parts)),
+            "parts-INITIAL_FORMS": "0",
+            "parts-MIN_NUM_FORMS": "0",
+            "parts-MAX_NUM_FORMS": "30",
+        }
+        for i, part in enumerate(parts):
+            for key, value in part.items():
+                data[f"parts-{i}-{key}"] = value
+        return data
+
+    def test_entry_with_parts_saves_each_part_in_cm(self):
+        parts = self.parts_data(
+            {"name": "Main kilim", "piece_count": "1", "width": "1,2", "length": "1.8", "unit": "m",
+             "materials_text": "wool, Goat hair", "techniques_text": "slit tapestry",
+             "colors": [Color.objects.get(name="red").id], "patterns": "elibelinde"},
+            {"name": "Cushion cover", "piece_count": "4", "width": "40", "length": "40", "depth": "12",
+             "unit": "cm", "materials_text": "wool", "techniques_text": "", "patterns": ""},
+        )
+        entry = self.add_kilim(title="Kilim set with cushions", **parts)
+        self.assertTrue(entry.has_parts)
+        main, cushion = entry.parts.all()
+        # 1,2 m with a comma is 120 cm, like the other measurements.
+        self.assertEqual(main.width, 120)
+        self.assertEqual(main.length, 180)
+        self.assertEqual(sorted(m.name for m in main.materials.all()), ["goat hair", "wool"])
+        self.assertEqual(cushion.piece_count, 4)
+        self.assertEqual(cushion.depth, 12)
+        # "wool" is one Material, used by both parts.
+        self.assertEqual(Material.objects.filter(name="wool").count(), 1)
+        page = self.client.get(entry.get_absolute_url())
+        self.assertContains(page, "Cushion cover")
+        self.assertContains(page, "4 pieces")
+        self.assertContains(page, "40 x 40 cm, depth 12 cm")
+
+    def test_part_without_a_name_is_an_error(self):
+        self.client.force_login(self.user)
+        data = self.kilim_data()
+        data.update(self.parts_data({"name": "", "width": "10", "unit": "cm", "piece_count": "1"}))
+        response = self.client.post(reverse("add_entry", args=[self.kilim.id]), data)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(CraftEntry.objects.exists())
+
+    def test_whole_object_ignores_the_part_forms(self):
+        data = self.parts_data({"name": "Forgotten part", "piece_count": "1", "unit": "cm"})
+        data["has_parts"] = "False"
+        entry = self.add_kilim(**data)
+        self.assertFalse(entry.has_parts)
+        self.assertFalse(EntryPart.objects.exists())
+
+    def test_parts_are_in_the_api_and_export(self):
+        entry = self.add_kilim(**self.parts_data({"name": "Fringe", "piece_count": "2", "length": "8", "unit": "cm"}))
+        data = self.client.get(f"/api/entries/{entry.id}/").json()
+        self.assertEqual(data["parts"][0]["name"], "Fringe")
+        self.assertEqual(data["parts"][0]["dimensions_cm"]["length"], 8)
+        export = self.client.get(reverse("entry_json", args=[entry.id])).json()
+        self.assertEqual(export["parts"][0]["piece_count"], 2)
+
+    def test_other_user_can_add_a_story(self):
+        entry = self.add_kilim()
+        other = User.objects.create_user("ayse", "a@example.com", "pass12345!")
+        self.client.force_login(other)
+        text = "We had the same kilim in our village house, my mother used it in winter."
+        response = self.client.post(reverse("add_story", args=[entry.id]), {"text": text})
+        self.assertRedirects(response, entry.get_absolute_url() + "#stories", fetch_redirect_response=False)
+        self.assertEqual(Story.objects.get().author, other)
+        self.assertContains(self.client.get(reverse("stories")), "same kilim in our village")
+
+    def test_owner_cannot_add_a_story_to_own_entry(self):
+        entry = self.add_kilim()
+        self.client.post(reverse("add_story", args=[entry.id]), {"text": "x" * 40})
+        self.assertFalse(Story.objects.exists())
+
+    def test_too_short_story_is_refused(self):
+        entry = self.add_kilim()
+        other = User.objects.create_user("ayse", "a@example.com", "pass12345!")
+        self.client.force_login(other)
+        self.client.post(reverse("add_story", args=[entry.id]), {"text": "nice"})
+        self.assertFalse(Story.objects.exists())
+
+    def test_only_author_or_admin_deletes_a_story(self):
+        entry = self.add_kilim()
+        other = User.objects.create_user("ayse", "a@example.com", "pass12345!")
+        story = Story.objects.create(entry=entry, author=other, text="A story long enough to keep.")
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.post(reverse("delete_story", args=[story.id])).status_code, 403)
+        self.client.force_login(other)
+        self.client.post(reverse("delete_story", args=[story.id]))
+        self.assertFalse(Story.objects.exists())
+
+    def test_photo_gets_alt_text_and_date(self):
+        entry = self.add_kilim(image_alt_text="The kilim on the guest room floor", image_taken_on="1998-07-15")
+        image = entry.images.get()
+        self.assertEqual(image.alt_text, "The kilim on the guest room floor")
+        self.assertEqual(str(image.taken_on), "1998-07-15")
+        page = self.client.get(entry.get_absolute_url())
+        self.assertContains(page, 'alt="The kilim on the guest room floor"')
+        self.assertContains(page, "photo from July 1998")
+
+    def test_photo_without_text_uses_the_title(self):
+        entry = self.add_kilim()
+        self.assertEqual(entry.images.get().alt_text, "Grandmother's kilim from Kayseri")
+
+    def test_owner_can_change_photo_text_and_delete_a_photo(self):
+        entry = self.add_kilim()
+        image = entry.images.get()
+        data = self.kilim_data()
+        data.pop("images")
+        data.update({
+            "photos-TOTAL_FORMS": "1", "photos-INITIAL_FORMS": "1",
+            "photos-MIN_NUM_FORMS": "0", "photos-MAX_NUM_FORMS": "1000",
+            "photos-0-id": str(image.id), "photos-0-alt_text": "Close view of the motifs",
+            "photos-0-taken_on": "",
+        })
+        self.client.post(reverse("edit_entry", args=[entry.id]), data)
+        image.refresh_from_db()
+        self.assertEqual(image.alt_text, "Close view of the motifs")
+        data["photos-0-DELETE"] = "on"
+        self.client.post(reverse("edit_entry", args=[entry.id]), data)
+        self.assertFalse(entry.images.exists())
+
+    def test_search_by_place_name(self):
+        self.add_kilim(title="Kayseri kilim")
+        self.add_kilim(title="Sivas kilim", place_name="Sivas", latitude="39.75", longitude="37.02")
+        response = self.client.get(reverse("entry_list"), {"place": "sivas"})
+        self.assertContains(response, "Sivas kilim")
+        self.assertNotContains(response, "Kayseri kilim")
+
+    def test_search_inside_a_map_area(self):
+        self.add_kilim(title="Kayseri kilim")
+        self.add_kilim(title="Bergama kilim", place_name="Bergama", latitude="39.12", longitude="27.18")
+        # A box around Kayseri only.
+        response = self.client.get(reverse("entry_list"), {"area": "38,34,39.5,36.5"})
+        self.assertContains(response, "Kayseri kilim")
+        self.assertNotContains(response, "Bergama kilim")
+
+    def test_wrong_map_area_does_not_crash(self):
+        response = self.client.get(reverse("entry_list"), {"area": "north,of,here"})
+        self.assertEqual(response.status_code, 200)
+
+    def test_values_link_to_related_search(self):
+        entry = self.add_kilim()
+        patterns = self.kilim.attributes.get(name="Patterns")
+        page = self.client.get(entry.get_absolute_url()).content.decode()
+        self.assertIn(f"val_{patterns.id}=elibelinde", page)
+        # And the link really finds the entry.
+        response = self.client.get(reverse("entry_list"), {"craft_type": self.kilim.id, f"val_{patterns.id}": "elibelinde"})
+        self.assertContains(response, f'href="{entry.get_absolute_url()}"')
+
+    def test_youtube_link_becomes_a_player(self):
+        entry = self.add_kilim(video_url="https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        self.assertEqual(entry.video_embed_url(), "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ")
+        self.assertContains(self.client.get(entry.get_absolute_url()), "youtube-nocookie.com/embed/dQw4w9WgXcQ")
+        other = self.add_kilim(video_url="https://vimeo.com/12345")
+        self.assertEqual(other.video_embed_url(), "")
+        self.assertContains(self.client.get(other.get_absolute_url()), "Watch the video")
+
+    def test_still_practiced_is_shown(self):
+        self.assertEqual(self.kilim.still_practiced, "yes")
+        entry = self.add_kilim()
+        self.assertContains(self.client.get(entry.get_absolute_url()), "Yes, it is still made")
+
+    def test_number_boxes_accept_a_comma_in_the_browser(self):
+        # type="number" would block "1,5" in the browser before it reaches the server.
+        response = self.client.get(reverse("entry_list"), {"craft_type": self.kilim.id})
+        self.assertContains(response, 'name="min_2" inputmode="decimal"')
+
+    def test_color_boxes_show_the_color(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("add_entry", args=[self.kilim.id]))
+        self.assertContains(response, "--swatch: #b22222")
