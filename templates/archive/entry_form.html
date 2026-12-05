@@ -62,11 +62,56 @@
           </div>
         {% endif %}
       </div>
-      {% if entry and entry.images.exists %}
-        <p class="small text-muted mb-1">This entry already has {{ entry.images.count }} photo(s). New photos are added to them.</p>
-      {% endif %}
-      {% include "archive/_field.html" with field=form.images %}
       {% include "archive/_field.html" with field=form.personal_story %}
+      </div>
+
+      {# As a whole or by parts (demo feedback). #}
+      <div class="panel mb-4" id="parts-panel">
+        <h2 class="h5">Whole object or parts?</h2>
+        <div class="form-label">{{ form.has_parts.label }}</div>
+        <div class="radio-choices mb-2" id="has-parts-choice">{{ form.has_parts }}</div>
+        <p class="small text-muted">The fields above describe the object as a whole. If it has parts, like a set of cushions, a costume or a tent, you can describe each part with its own size, materials and colors.</p>
+        <div id="parts-area" {% if not form.has_parts.value or form.has_parts.value == "False" %}hidden{% endif %}>
+          {{ parts.management_form }}
+          {% for error in parts.non_form_errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+          <div id="part-list">
+            {% for pf in parts %}{% include "archive/_part_form.html" %}{% endfor %}
+          </div>
+          <template id="part-template">{% with pf=parts.empty_form %}{% include "archive/_part_form.html" %}{% endwith %}</template>
+          <button type="button" class="btn btn-outline-secondary" id="add-part"><i class="bi bi-plus-lg me-1"></i>Add a part</button>
+          <datalist id="material-names">{% for n in material_names %}<option value="{{ n }}">{% endfor %}</datalist>
+          <datalist id="technique-names">{% for n in technique_names %}<option value="{{ n }}">{% endfor %}</datalist>
+        </div>
+      </div>
+
+      <div class="panel mb-4">
+        <h2 class="h5"><i class="bi bi-images me-1"></i>Photos and video</h2>
+        {% if image_infos and image_infos.forms %}
+          {{ image_infos.management_form }}
+          <p class="small text-muted">The photos this entry already has. Describe what each one shows, so people who cannot see it also know.</p>
+          {% for pf in image_infos %}
+            <div class="photo-row">
+              {{ pf.id }}
+              <img src="{{ pf.instance.image.url }}" alt="{{ pf.instance.alt_text|default:entry.title }}" class="photo-row-thumb">
+              <div class="flex-grow-1">
+                <div class="row g-2">
+                  <div class="col-md-8">{% include "archive/_field.html" with field=pf.alt_text %}</div>
+                  <div class="col-md-4">{% include "archive/_field.html" with field=pf.taken_on %}</div>
+                </div>
+                <label class="small text-muted">{{ pf.DELETE }} Delete this photo</label>
+              </div>
+            </div>
+          {% endfor %}
+          <hr>
+        {% elif image_infos %}
+          {{ image_infos.management_form }}
+        {% endif %}
+        {% include "archive/_field.html" with field=form.images %}
+        <div class="row g-2">
+          <div class="col-md-8">{% include "archive/_field.html" with field=form.image_alt_text %}</div>
+          <div class="col-md-4">{% include "archive/_field.html" with field=form.image_taken_on %}</div>
+        </div>
+        {% include "archive/_field.html" with field=form.video_url %}
       </div>
     </div>
 
@@ -96,4 +141,5 @@
   <script src="{% static 'js/tiles.js' %}"></script>
   <script src="{% static 'js/map_picker.js' %}"></script>
   <script src="{% static 'js/tag_suggest.js' %}"></script>
+  <script src="{% static 'js/entry_parts.js' %}"></script>
 {% endblock %}

@@ -8,7 +8,15 @@
 
 {% block content %}
 {# Breadcrumb of the three levels: Domain > Family > Craft Type #}
-<nav class="small text-muted mb-2" aria-label="Category">{{ entry.craft_type.path }}</nav>
+<nav class="small text-muted mb-2" aria-label="Category">
+  {{ entry.craft_type.path }}
+  · <a href="{% url 'entry_list' %}?craft_type={{ entry.craft_type.id }}">all {{ entry.craft_type.name }} entries</a>
+  {% if entry.craft_type.still_practiced != "unknown" %}
+    <span class="practiced-badge practiced-{{ entry.craft_type.still_practiced }}" title="Is this craft still made today?">
+      <i class="bi bi-hourglass-split"></i> {{ entry.craft_type.get_still_practiced_display }}
+    </span>
+  {% endif %}
+</nav>
 
 <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
   <div>
@@ -40,10 +48,13 @@
         <div class="gallery-main mb-2" data-bs-toggle="modal" data-bs-target="#zoom-modal" title="Click to zoom">
           <img id="main-photo" src="{{ images.0.image.url }}" alt="{{ images.0.alt_text|default:entry.title }}">
         </div>
+        <p class="photo-caption small text-muted mb-2" id="photo-caption">
+          {{ images.0.alt_text|default:entry.title }}{% if images.0.taken_on %} · photo from {{ images.0.taken_on|date:"F Y" }}{% endif %}
+        </p>
         {% if images|length > 1 %}
           <div class="gallery-thumbs d-flex flex-wrap gap-2 mb-2">
             {% for image in images %}
-              <img src="{{ image.image.url }}" alt="{{ image.alt_text|default:entry.title }}" class="{% if forloop.first %}active{% endif %}" data-full="{{ image.image.url }}">
+              <img src="{{ image.image.url }}" alt="{{ image.alt_text|default:entry.title }}" class="{% if forloop.first %}active{% endif %}" data-full="{{ image.image.url }}" data-caption="{{ image.alt_text|default:entry.title }}{% if image.taken_on %} · photo from {{ image.taken_on|date:'F Y' }}{% endif %}">
             {% endfor %}
           </div>
         {% endif %}
@@ -54,12 +65,81 @@
     {# The caption with the key attributes (FR-3.7) #}
     <p class="caption-line"><i class="bi bi-rulers me-1"></i>{{ entry.caption }}</p>
 
+    {% if entry.video_url %}
+      <div class="panel mt-4">
+        <h2 class="h5 mb-3"><i class="bi bi-camera-video me-2"></i>Video</h2>
+        {% if entry.video_embed_url %}
+          <div class="ratio ratio-16x9 rounded-3 overflow-hidden">
+            <iframe src="{{ entry.video_embed_url }}" title="Video of {{ entry.title }}" loading="lazy"
+                    allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
+          </div>
+        {% else %}
+          <a href="{{ entry.video_url }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-1"></i>Watch the video</a>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    {% if parts %}
+      <div class="panel mt-4" id="parts">
+        <h2 class="h5 mb-3"><i class="bi bi-puzzle me-2"></i>Parts ({{ parts|length }})</h2>
+        {% for part in parts %}
+          <div class="part-card">
+            <div class="d-flex justify-content-between flex-wrap gap-1">
+              <h3 class="h6 mb-1">{{ part.name }}</h3>
+              {% if part.piece_count > 1 %}<span class="badge text-bg-light">{{ part.piece_count }} pieces</span>{% endif %}
+            </div>
+            <ul class="part-facts">
+              {% if part.size_text %}<li><i class="bi bi-rulers"></i> {{ part.size_text }}</li>{% endif %}
+              {% if part.materials.all %}<li><i class="bi bi-basket"></i> {{ part.materials.all|join:", " }}</li>{% endif %}
+              {% if part.techniques.all %}<li><i class="bi bi-tools"></i> {{ part.techniques.all|join:", " }}</li>{% endif %}
+              {% if part.patterns %}<li><i class="bi bi-diamond"></i> {{ part.patterns }}</li>{% endif %}
+              {% if part.colors.all %}
+                <li>{% for color in part.colors.all %}<span class="color-dot" style="background: {{ color.hex_code }}" title="{{ color.name }} {{ color.hex_code }}"></span>{{ color.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</li>
+              {% endif %}
+            </ul>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
     {% if entry.personal_story %}
       <div class="panel mt-4">
         <h2 class="h5 mb-3"><i class="bi bi-book me-2"></i>The story</h2>
         <div class="story">{{ entry.personal_story|linebreaksbr }}</div>
+        <p class="small text-muted mt-2 mb-0">Told by <a href="{% url 'profile' entry.owner.username %}">{{ entry.owner.username }}</a>, who added this object.</p>
       </div>
     {% endif %}
+
+    {# Stories of other people about the same object (demo feedback). #}
+    <div class="mt-4" id="stories">
+      <h2 class="h5"><i class="bi bi-chat-quote me-2"></i>Other people's stories ({{ stories|length }})</h2>
+      {% for story in stories %}
+        <figure class="story-card">
+          <blockquote class="mb-2">{{ story.text|linebreaksbr }}</blockquote>
+          <figcaption class="small text-muted d-flex justify-content-between">
+            <span><i class="bi bi-person-circle"></i> <a href="{% url 'profile' story.author.username %}">{{ story.author.username }}</a> · {{ story.created_at|date:"j M Y" }}</span>
+            {% if user == story.author or user.is_staff %}
+              <form method="post" action="{% url 'delete_story' story.id %}">
+                {% csrf_token %}
+                <button class="btn btn-link btn-sm p-0 text-danger">Delete</button>
+              </form>
+            {% endif %}
+          </figcaption>
+        </figure>
+      {% empty %}
+        <p class="small text-muted">Nobody else has told a story about this object yet.</p>
+      {% endfor %}
+      {% if story_form %}
+        <details class="mt-2" {% if story_form.errors %}open{% endif %}>
+          <summary class="btn btn-outline-secondary btn-sm"><i class="bi bi-plus-lg me-1"></i>Tell your story</summary>
+          <form method="post" action="{% url 'add_story' entry.id %}" class="mt-3">
+            {% csrf_token %}
+            {% include "archive/_field.html" with field=story_form.text %}
+            <button class="btn btn-accent btn-sm">Add my story</button>
+          </form>
+        </details>
+      {% endif %}
+    </div>
   </div>
 
   <div class="col-lg-5">
@@ -67,14 +147,26 @@
       <h2 class="h5">Attributes</h2>
       <table class="table table-sm attr-table mb-0">
         {% for value in entry.values_in_order %}
-          <tr><th>{{ value.definition.name }}</th><td>{{ value.display }}</td></tr>
+          <tr>
+            <th>{{ value.definition.name }}</th>
+            <td>
+              {% with links=value.search_links %}
+                {% if links %}
+                  {# Related search: a click shows the entries with the same value. #}
+                  {% for label, url in links %}<a class="value-link" href="{{ url }}" title="Find other entries with {{ label }}">{{ label }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}
+                {% else %}
+                  {{ value.display }}
+                {% endif %}
+              {% endwith %}
+            </td>
+          </tr>
         {% endfor %}
         {% if entry.colors.exists %}
           <tr>
             <th>Colors</th>
             <td>
               {% for color in entry.colors.all %}
-                <span class="color-dot" style="background: {{ color.hex_code }}"></span>{{ color.name }}{% if not forloop.last %}, {% endif %}
+                <a class="value-link" href="{% url 'entry_list' %}?color={{ color.id }}" title="{{ color.name }} {{ color.hex_code }}"><span class="color-dot" style="background: {{ color.hex_code }}"></span>{{ color.name }}</a>{% if not forloop.last %}, {% endif %}
               {% endfor %}
             </td>
           </tr>
@@ -98,6 +190,8 @@
       <div id="detail-map" class="map-box small-map"
            data-lat="{{ entry.latitude|stringformat:'f' }}" data-lng="{{ entry.longitude|stringformat:'f' }}"></div>
       <div class="small mt-2 d-flex gap-3">
+        {% if entry.place_name %}<a href="{% url 'entry_list' %}?place={{ entry.place_name|urlencode }}"><i class="bi bi-search"></i> More from {{ entry.place_name }}</a>{% endif %}
+        <a href="{% url 'map' %}?focus={{ entry.id }}"><i class="bi bi-map"></i> On the big map</a>
         <a href="{% url 'entry_json' entry.id %}"><i class="bi bi-filetype-json"></i> Data as JSON</a>
       </div>
     </div>
