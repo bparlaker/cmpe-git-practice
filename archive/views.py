@@ -25,7 +25,6 @@ from .forms import (
     StoryForm,
 )
 from .models import (
-    AttributeDefinition,
     AttributeValue,
     Category,
     Comment,
@@ -40,8 +39,8 @@ from .models import (
     Tag,
     Technique,
 )
+from .search import filter_entries
 from .similar import similar_names
-from .units import to_base
 
 
 def visible_entries():
@@ -476,62 +475,7 @@ def entry_list(request):
     form = FilterForm(request.GET or None)
     entries = visible_entries()
 
-    if form.is_valid():
-        data = form.cleaned_data
-        if data["q"]:
-            q = data["q"]
-            entries = entries.filter(
-                Q(title__icontains=q)
-                | Q(craft_type__name__icontains=q)
-                | Q(tags__name__icontains=q)
-                | Q(place_name__icontains=q)
-            )
-        if data["craft_type"]:
-            entries = entries.filter(craft_type=data["craft_type"])
-        if data["color"]:
-            entries = entries.filter(colors=data["color"])
-        if data["tag"]:
-            entries = entries.filter(tags__name=data["tag"])
-        if data["place"]:
-            entries = entries.filter(place_name__icontains=data["place"].strip())
-        if data["area"]:
-            # The visible part of the map: only the pins inside the box.
-            south, west, north, east = data["area"]
-            entries = entries.filter(latitude__gte=south, latitude__lte=north)
-            if west <= east:
-                entries = entries.filter(longitude__gte=west, longitude__lte=east)
-            else:
-                # The box crosses the 180th meridian (not in Turkey, but correct).
-                entries = entries.filter(Q(longitude__gte=west) | Q(longitude__lte=east))
-
-        # One filter call per field. Each filter() looks at its own value row.
-        for definition, kind in form.attribute_filters:
-            if kind == "measurement":
-                unit = data.get(f"unit_{definition.id}") or definition.unit
-                low = data.get(f"min_{definition.id}")
-                high = data.get(f"max_{definition.id}")
-                # 1 m and 100 cm are the same, because I compare base units.
-                if low is not None:
-                    entries = entries.filter(
-                        values__definition=definition, values__number__gte=to_base(low, unit)
-                    )
-                if high is not None:
-                    entries = entries.filter(
-                        values__definition=definition, values__number__lte=to_base(high, unit)
-                    )
-            else:
-                chosen = data.get(f"val_{definition.id}")
-                if chosen:
-                    if definition.data_type == AttributeDefinition.MULTIPLE:
-                        # Multiple choice values are saved like "|red|indigo|".
-                        entries = entries.filter(
-                            values__definition=definition, values__text__contains=f"|{chosen}|"
-                        )
-                    else:
-                        entries = entries.filter(values__definition=definition, values__text=chosen)
-
-    # distinct(): the joins above can return the same entry twice.
-    entries = entries.distinct()
+    entries = filter_entries(entries, form)
     page = Paginator(entries, 12).get_page(request.GET.get("page"))
 
     # The other GET values without "page", for the next and previous links.

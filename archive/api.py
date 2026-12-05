@@ -3,17 +3,23 @@ My small REST API. Everyone can read, logged-in users can write comments.
 The Swagger page with all endpoints is at /api/docs/.
 """
 
-from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiExample, OpenApiParameter, extend_schema, extend_schema_view
-from rest_framework import generics, viewsets
+from rest_framework import generics, permissions, status, viewsets
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
-from .models import Category, CraftEntry, CraftType, Tag
+from .forms import FilterForm
+from .models import Category, Color, CraftEntry, CraftType, Favorite, Tag
+from .search import filter_entries
 from .serializers import (
     CategorySerializer,
     CommentSerializer,
     CraftEntrySerializer,
     CraftTypeSerializer,
+    SavedSerializer,
+    StorySerializer,
     TagSerializer,
 )
 
@@ -38,8 +44,39 @@ ENTRY_EXAMPLE = {
     "colors": ["cream", "indigo", "red"],
     "tags": ["dowry", "kayseri"],
     "caption": "120 x 180 cm · wool · cream, indigo, red · Kayseri",
-    "personal_story": "My grandmother wove this kilim for her dowry in the 1960s.",
-    "images": [],
+    "personal_story": "My grandmother wove this kilim for her dowry in the 1960s, in her village near Kayseri.",
+    "images": ["https://local-art-archive.onrender.com/media/entries/kayseri_kilim.jpg"],
+    "photo_texts": [
+        {"alt_text": "A kilim with a dark indigo field, white borders and red, blue and pink star motifs", "taken_on": None}
+    ],
+    "video_url": "",
+    "parts": [
+        {
+            "name": "Kilim",
+            "piece_count": 1,
+            "dimensions_cm": {"width": 120.0, "length": 180.0, "depth": None, "diameter": None},
+            "materials": ["wool"],
+            "techniques": ["slit tapestry"],
+            "colors": ["cream", "indigo", "red"],
+            "patterns": ["elibelinde", "koçboynuzu (ram's horn)"],
+        },
+        {
+            "name": "Cushion covers",
+            "piece_count": 2,
+            "dimensions_cm": {"width": 45.0, "length": 45.0, "depth": None, "diameter": None},
+            "materials": ["wool"],
+            "techniques": ["slit tapestry"],
+            "colors": ["cream", "red"],
+            "patterns": ["elibelinde"],
+        },
+    ],
+    "stories": [
+        {
+            "author": "mehmet",
+            "text": "In my grandmother's house in Sivas there was a kilim with the same elibelinde and ram's horn motifs.",
+            "created_at": "2026-12-05T22:40:00+03:00",
+        }
+    ],
     "created_at": "2026-11-29T18:53:00+03:00",
     "url": "https://local-art-archive.onrender.com/entries/1/",
 }
@@ -47,10 +84,29 @@ ENTRY_EXAMPLE = {
 
 @extend_schema(
     parameters=[
-        OpenApiParameter("q", str, description="Keyword in the title, story, place or tags"),
+        OpenApiParameter("q", str, description="Keyword in the title, craft type, story, place or tags"),
         OpenApiParameter("craft_type", int, description="Only entries of this craft type (id)"),
         OpenApiParameter("tag", str, description="Only entries with this tag (name)"),
-        OpenApiParameter("color", str, description="Only entries with this color (name)"),
+        OpenApiParameter("color", str, description="Only entries with this color (name, for example red)"),
+        OpenApiParameter("place", str, description="Part of the place name, for example kayseri"),
+        OpenApiParameter(
+            "area",
+            str,
+            description="Only pins inside this map area: south,west,north,east (degrees), "
+            "for example 38,34,40,38",
+        ),
+        OpenApiParameter(
+            "min_<id> / max_<id> / unit_<id>",
+            str,
+            description="Needs craft_type. A range for the measurement field with this id, in the given "
+            "unit (default: the unit of the field). Example: min_2=1.5&unit_2=m is length from 150 cm.",
+        ),
+        OpenApiParameter(
+            "val_<id>",
+            str,
+            description="Needs craft_type. Only entries where the choice field with this id has this value, "
+            "for example val_9=elibelinde.",
+        ),
     ],
 )
 @extend_schema_view(
@@ -58,7 +114,7 @@ ENTRY_EXAMPLE = {
         examples=[
             OpenApiExample(
                 "Kilims with the tag kayseri",
-                summary="GET /api/entries/?tag=kayseri",
+                summary="GET /api/entries/?tag=kayseri (shortened)",
                 value={"count": 1, "next": None, "previous": None, "results": [ENTRY_EXAMPLE]},
                 response_only=True,
             )
@@ -82,23 +138,23 @@ class CraftEntryViewSet(viewsets.ReadOnlyModelViewSet):
             .select_related("craft_type", "owner")
             .prefetch_related("values__definition", "colors", "tags", "images")
         )
-        params = self.request.query_params
-        if params.get("q"):
-            q = params["q"]
-            entries = entries.filter(
-                Q(title__icontains=q)
-                | Q(personal_story__icontains=q)
-                | Q(place_name__icontains=q)
-                | Q(tags__name__icontains=q)
-            )
-        if params.get("craft_type"):
-            entries = entries.filter(craft_type_id=params["craft_type"])
-        if params.get("tag"):
-            entries = entries.filter(tags__name=params["tag"].lower())
-        if params.get("color"):
-            entries = entries.filter(colors__name=params["color"].lower())
-        # distinct() because one entry can match more than one tag.
-        return entries.distinct()
+        # The same filters as the search page (archive/search.py). The page
+        # sends the color as an id, the API takes the name, so I translate it.
+        params = self.request.query_params.copy()
+        color = params.get("color", "")
+        if color and not color.isdigit():
+            found = Color.objects.filter(name=color.strip().lower()).first()
+            # An unknown color name must find nothing, not everything.
+            if found is None:
+                return entries.none()
+            params["color"] = str(found.id)
+        if self.action != "list":
+            return entries
+        form = FilterForm(params)
+        if params and not form.is_valid():
+            # A wrong value (for example area=abc) is an error, not "all entries".
+            raise ValidationError(form.errors)
+        return filter_entries(entries, form)
 
 
 @extend_schema_view(
@@ -197,4 +253,107 @@ class EntryCommentList(generics.ListCreateAPIView):
         return self.get_entry().comments.select_related("author")
 
     def perform_create(self, serializer):
-        serializer.save(entry=self.get_entry(), author=self.request.user)
+        entry = self.get_entry()
+        # The same rule as on the website (demo feedback): no comments on your own entry.
+        if entry.owner == self.request.user:
+            raise PermissionDenied("You cannot comment on your own entry.")
+        serializer.save(entry=entry, author=self.request.user)
+
+
+@extend_schema_view(
+    post=extend_schema(
+        examples=[
+            OpenApiExample(
+                "Tell a story about someone else's kilim",
+                value={
+                    "text": "My grandmother in Sivas had a kilim with the same elibelinde motif. "
+                    "She said every weaver changes the motif a little."
+                },
+                request_only=True,
+            ),
+            OpenApiExample(
+                "The saved story",
+                value={
+                    "id": 4,
+                    "author": "test",
+                    "text": "My grandmother in Sivas had a kilim with the same elibelinde motif. "
+                    "She said every weaver changes the motif a little.",
+                    "created_at": "2026-12-06T14:05:12+03:00",
+                },
+                response_only=True,
+                status_codes=["201"],
+            ),
+        ]
+    )
+)
+class EntryStoryList(generics.ListCreateAPIView):
+    """
+    GET: the stories of other users about one entry, oldest first.
+    POST: tell your own story about an entry (needs a login, not for your own
+    entry, at least 20 characters).
+    """
+
+    serializer_class = StorySerializer
+
+    def get_entry(self):
+        return get_object_or_404(CraftEntry, pk=self.kwargs["pk"], is_hidden=False)
+
+    def get_queryset(self):
+        return self.get_entry().stories.select_related("author")
+
+    def perform_create(self, serializer):
+        entry = self.get_entry()
+        if entry.owner == self.request.user:
+            raise PermissionDenied("This is your entry. Tell your story in the personal story instead.")
+        serializer.save(entry=entry, author=self.request.user)
+
+
+class SaveEntry(APIView):
+    """
+    POST: save an entry to find it again. DELETE: remove it from the saved
+    entries. Only for logged-in users. Saving twice changes nothing.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def answer(self, entry, saved, code):
+        data = {"entry": entry.id, "saved": saved, "saved_count": entry.favorites.count()}
+        return Response(SavedSerializer(data).data, status=code)
+
+    @extend_schema(
+        request=None,
+        responses={201: SavedSerializer, 200: SavedSerializer},
+        examples=[
+            OpenApiExample(
+                "Saved",
+                value={"entry": 1, "saved": True, "saved_count": 3},
+                response_only=True,
+                status_codes=["201"],
+            )
+        ],
+    )
+    def post(self, request, pk):
+        entry = get_object_or_404(CraftEntry, pk=pk, is_hidden=False)
+        _, created = Favorite.objects.get_or_create(user=request.user, entry=entry)
+        return self.answer(entry, True, status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+    @extend_schema(request=None, responses={200: SavedSerializer})
+    def delete(self, request, pk):
+        entry = get_object_or_404(CraftEntry, pk=pk)
+        Favorite.objects.filter(user=request.user, entry=entry).delete()
+        return self.answer(entry, False, status.HTTP_200_OK)
+
+
+class SavedEntryList(generics.ListAPIView):
+    """The entries the logged-in user saved, the last saved first."""
+
+    serializer_class = CraftEntrySerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return (
+            CraftEntry.objects.filter(is_hidden=False, favorites__user=self.request.user)
+            .select_related("craft_type", "owner")
+            .prefetch_related("values__definition", "colors", "tags", "images")
+            .order_by("-favorites__created_at")
+        )
