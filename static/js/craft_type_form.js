@@ -25,3 +25,16 @@ nameInput.addEventListener("input", function () {
       });
   }, 300);
 });
+
+// "Add another field": a craft can need many fields, so the table grows.
+// I copy the empty row and give it the next number, like Django formsets want.
+const addFieldButton = document.getElementById("add-field");
+if (addFieldButton) {
+  addFieldButton.addEventListener("click", function () {
+    const total = document.getElementById("id_fields-TOTAL_FORMS");
+    const index = parseInt(total.value, 10);
+    const html = document.getElementById("field-row-template").innerHTML.replace(/__prefix__/g, index);
+    document.querySelector(".field-table tbody").insertAdjacentHTML("beforeend", html);
+    total.value = index + 1;
+  });
+}

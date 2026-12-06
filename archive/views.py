@@ -38,6 +38,7 @@ from .models import (
     StoredFile,
     Tag,
     Technique,
+    Tool,
 )
 from .search import filter_entries
 from .similar import similar_names
@@ -171,6 +172,7 @@ def name_lists():
     return {
         "material_names": Material.objects.values_list("name", flat=True),
         "technique_names": Technique.objects.values_list("name", flat=True),
+        "tool_names": Tool.objects.values_list("name", flat=True),
     }
 
 
@@ -271,6 +273,8 @@ def entry_detail(request, pk):
         "stories": entry.stories.select_related("author"),
         # Everybody but the owner can add a story. The owner has the personal story.
         "story_form": StoryForm() if request.user.is_authenticated and request.user != entry.owner else None,
+        # Other entries of the same type, for "Compare with".
+        "comparable": visible_entries().filter(craft_type=entry.craft_type).exclude(pk=entry.pk)[:50],
         "is_saved": request.user.is_authenticated and entry.favorites.filter(user=request.user).exists(),
         "saved_count": entry.favorites.count(),
         # The comment box is only for logged-in users (FR-8.1).
@@ -324,6 +328,43 @@ def delete_comment(request, pk):
     comment.delete()
     messages.success(request, "The comment is deleted.")
     return redirect(entry.get_absolute_url() + "#comments")
+
+
+# ---------- Compare two entries ----------
+
+
+def compare(request):
+    """
+    Two entries side by side (idea from the other demos). Because every entry
+    is structured data, the same fields can be put next to each other.
+    """
+    try:
+        ids = [int(request.GET.get("a", "")), int(request.GET.get("b", ""))]
+    except ValueError:
+        raise Http404
+    first, second = [get_object_or_404(visible_entries(), pk=pk) for pk in ids]
+
+    def facts(entry):
+        data = {
+            "Craft type": entry.craft_type.path(),
+            "Production place": entry.place_name,
+        }
+        for value in entry.values_in_order():
+            data[value.definition.name] = value.display()
+        data["Colors"] = ", ".join(c.name for c in entry.colors.all())
+        data["Tags"] = ", ".join(t.name for t in entry.tags.all())
+        if entry.has_parts:
+            data["Parts"] = ", ".join(f"{p.name} ({p.piece_count})" for p in entry.parts.all())
+        return data
+
+    left, right = facts(first), facts(second)
+    names = list(left) + [name for name in right if name not in left]
+    rows = [
+        {"name": name, "a": left.get(name, ""), "b": right.get(name, ""), "same": left.get(name, "") == right.get(name, "")}
+        for name in names
+        if left.get(name) or right.get(name)
+    ]
+    return render(request, "archive/compare.html", {"first": first, "second": second, "rows": rows})
 
 
 # ---------- Saved entries ----------
@@ -407,6 +448,8 @@ def define_craft_type(request):
             with transaction.atomic():
                 craft_type = form.save(commit=False)
                 craft_type.created_by = request.user
+                # The chosen family, a new family (and domain), or none.
+                craft_type.category = form.family_to_use()
                 craft_type.save()
                 formset.instance = craft_type
                 definitions = formset.save(commit=False)
@@ -419,7 +462,15 @@ def define_craft_type(request):
     else:
         form = CraftTypeForm()
         formset = AttributeFormSet(prefix="fields")
-    return render(request, "archive/craft_type_form.html", {"form": form, "formset": formset})
+    return render(
+        request,
+        "archive/craft_type_form.html",
+        {
+            "form": form,
+            "formset": formset,
+            "domain_names": Category.objects.filter(parent=None).values_list("name", flat=True),
+        },
+    )
 
 
 def similar_craft_types(request):
@@ -484,7 +535,7 @@ def entry_list(request):
     return render(
         request,
         "archive/entry_list.html",
-        {"form": form, "page": page, "query": query.urlencode()},
+        {"form": form, "page": page, "query": query.urlencode(), **name_lists()},
     )
 
 

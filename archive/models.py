@@ -15,7 +15,7 @@ from django.conf import settings
 from django.db import models
 from django.urls import reverse
 
-from .units import UNIT_CHOICES, from_base
+from .units import UNIT_CHOICES, base_unit, from_base
 
 
 class Category(models.Model):
@@ -277,6 +277,8 @@ class EntryPart(models.Model):
     # (like tags): the form suggests the names that already exist.
     materials = models.ManyToManyField("Material", blank=True)
     techniques = models.ManyToManyField("Technique", blank=True)
+    # The tools the part was made with (idea from the other demos).
+    tools = models.ManyToManyField("Tool", blank=True)
     colors = models.ManyToManyField(Color, blank=True)
     patterns = models.CharField(max_length=300, blank=True, help_text="Pattern names, separated by commas")
     order = models.PositiveSmallIntegerField(default=0)
@@ -315,6 +317,7 @@ class EntryPart(models.Model):
             },
             "materials": [m.name for m in self.materials.all()],
             "techniques": [t.name for t in self.techniques.all()],
+            "tools": [t.name for t in self.tools.all()],
             "colors": [c.name for c in self.colors.all()],
             "patterns": [p.strip() for p in self.patterns.split(",") if p.strip()],
         }
@@ -334,6 +337,18 @@ class Material(models.Model):
 
 class Technique(models.Model):
     """A technique name like slit tapestry or hand painting. Users can add new ones."""
+
+    name = models.CharField(max_length=60, unique=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class Tool(models.Model):
+    """A tool name like loom, shuttle or chisel. Users can add new ones."""
 
     name = models.CharField(max_length=60, unique=True)
 
@@ -456,8 +471,7 @@ class AttributeValue(models.Model):
         """The value for the JSON export. Measurements keep their base unit."""
         d = self.definition
         if d.data_type == AttributeDefinition.MEASUREMENT:
-            base_unit = "cm" if d.unit in ("mm", "cm", "m") else "g"
-            return {"value": self.number, "unit": base_unit}
+            return {"value": self.number, "unit": base_unit(d.unit)}
         if d.data_type == AttributeDefinition.MULTIPLE:
             return self.multiple_values()
         return self.text

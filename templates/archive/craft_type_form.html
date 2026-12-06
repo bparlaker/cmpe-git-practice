@@ -24,7 +24,7 @@ They are defined once, here, and never added to a single entry.</p>
       {% include "archive/_field.html" with field=form.name %}
       {# Similar names appear here while typing (FR-2.5). #}
       <div id="similar-types" class="small text-danger mb-2" data-url="{% url 'similar_craft_types' %}"></div>
-      {% if form.name.errors %}
+      {% if form.name.errors or form.new_family.errors %}
         <div class="form-check mb-3">{{ form.confirm_new_name }}
           <label class="form-check-label" for="{{ form.confirm_new_name.id_for_label }}">{{ form.confirm_new_name.label }}</label>
         </div>
@@ -32,12 +32,20 @@ They are defined once, here, and never added to a single entry.</p>
     </div>
     <div class="col-md-6">{% include "archive/_field.html" with field=form.category %}</div>
   </div>
+  {# Demo feedback: the families must not limit people. Nothing fits? Make a new family, in an existing or a new domain. #}
+  <div class="row">
+    <div class="col-md-6">{% include "archive/_field.html" with field=form.new_family %}</div>
+    <div class="col-md-6">{% include "archive/_field.html" with field=form.new_domain %}</div>
+    <datalist id="domain-names">{% for n in domain_names %}<option value="{{ n }}">{% endfor %}</datalist>
+  </div>
   {% include "archive/_field.html" with field=form.description %}
   <div class="row"><div class="col-md-6">{% include "archive/_field.html" with field=form.still_practiced %}</div></div>
 
   <h2 class="h5 mt-3">Fields of this craft type</h2>
-  <p class="small text-muted">Measurements need a unit (mm, cm, m, g or kg). Choices need their allowed values, one per line.
-  Empty rows are ignored.</p>
+  <p class="small text-muted">Add as many fields as the craft needs. A <strong>measurement</strong> needs a unit: a length (mm, cm, m, inch, foot),
+  a weight (g, kg, ounce, pound), a volume (ml, litre) or a plain count (for example the number of strings or knots).
+  A <strong>choice</strong> needs its allowed values, one per line. A <strong>period</strong> is a year, a range of years, a date, a century or "unknown".
+  There is no free text field: the story of an entry is its only free text. Empty rows are ignored.</p>
   {{ formset.management_form }}
   {% for error in formset.non_form_errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
 
@@ -61,6 +69,14 @@ They are defined once, here, and never added to a single entry.</p>
       </tbody>
     </table>
   </div>
+  {# The empty row that "Add another field" copies. #}
+  <template id="field-row-template">
+    <tr>
+      {% for field in formset.empty_form.visible_fields %}<td>{{ field }}</td>{% endfor %}
+      {% for hidden in formset.empty_form.hidden_fields %}{{ hidden }}{% endfor %}
+    </tr>
+  </template>
+  <p><button type="button" class="btn btn-outline-secondary btn-sm" id="add-field"><i class="bi bi-plus-lg me-1"></i>Add another field</button></p>
 
   <button class="btn btn-accent" type="submit"><i class="bi bi-check2 me-1"></i>Save craft type</button>
 </form>

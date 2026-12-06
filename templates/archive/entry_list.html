@@ -2,7 +2,7 @@
 {% block title %}Search{% endblock %}
 {% block content %}
 <h1 class="h2">Search and filter</h1>
-<p class="text-muted">Choose a craft type to filter by its own fields, for example the length of a kilim. Sizes work in any unit: 1.5 m is the same as 150 cm.</p>
+<p class="text-muted">The keyword looks in everything: titles, places, stories, every field value, tags, colors and the parts of an object. Several words must all be found. Choose a craft type to filter by its own fields, for example the length of a kilim or the years it was made. Sizes work in any unit: 1.5 m is the same as 150 cm.</p>
 
 {# "#results": after a search the page opens at the results, not at the top of the long form. #}
 <form method="get" action="#results" id="search-form" class="panel mb-4">
@@ -12,6 +12,14 @@
     <div class="col-md-3">{{ form.craft_type.label_tag }} {{ form.craft_type }}</div>
     <div class="col-md-3">{{ form.color.label_tag }} {{ form.color }}</div>
     <div class="col-md-3">{{ form.place.label_tag }} {{ form.place }}</div>
+  </div>
+  <div class="row g-2 mt-1">
+    <div class="col-md-4">{{ form.material.label_tag }} {{ form.material }}</div>
+    <div class="col-md-4">{{ form.technique.label_tag }} {{ form.technique }}</div>
+    <div class="col-md-4">{{ form.tool.label_tag }} {{ form.tool }}</div>
+    <datalist id="material-names">{% for n in material_names %}<option value="{{ n }}">{% endfor %}</datalist>
+    <datalist id="technique-names">{% for n in technique_names %}<option value="{{ n }}">{% endfor %}</datalist>
+    <datalist id="tool-names">{% for n in tool_names %}<option value="{{ n }}">{% endfor %}</datalist>
   </div>
   {{ form.tag }}{{ form.area }}
   {% if form.area.value %}
@@ -34,6 +42,14 @@
               <span class="input-group-text">from</span>{{ fields.0 }}
               <span class="input-group-text">to</span>{{ fields.1 }}
               {{ fields.2 }}
+            </div>
+          </div>
+        {% elif kind == "period" %}
+          <div class="col-md-6">
+            <div class="form-label mb-1">{{ definition.name }} (years)</div>
+            <div class="input-group">
+              <span class="input-group-text">from</span>{{ fields.0 }}
+              <span class="input-group-text">to</span>{{ fields.1 }}
             </div>
           </div>
         {% else %}

@@ -96,7 +96,8 @@
             <ul class="part-facts">
               {% if part.size_text %}<li><i class="bi bi-rulers"></i> {{ part.size_text }}</li>{% endif %}
               {% if part.materials.all %}<li><i class="bi bi-basket"></i> {{ part.materials.all|join:", " }}</li>{% endif %}
-              {% if part.techniques.all %}<li><i class="bi bi-tools"></i> {{ part.techniques.all|join:", " }}</li>{% endif %}
+              {% if part.techniques.all %}<li><i class="bi bi-gear"></i> {{ part.techniques.all|join:", " }}</li>{% endif %}
+              {% if part.tools.all %}<li><i class="bi bi-tools"></i> made with: {{ part.tools.all|join:", " }}</li>{% endif %}
               {% if part.patterns %}<li><i class="bi bi-diamond"></i> {{ part.patterns }}</li>{% endif %}
               {% if part.colors.all %}
                 <li>{% for color in part.colors.all %}<span class="color-dot" style="background: {{ color.hex_code }}" title="{{ color.name }} {{ color.hex_code }}"></span>{{ color.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</li>
@@ -255,6 +256,18 @@
     {% endif %}
   </div>
 </div>
+
+{% if comparable %}
+  {# Compare with another entry of the same craft type (idea from the other demos). #}
+  <form method="get" action="{% url 'compare' %}" class="panel mt-4 d-flex flex-wrap align-items-center gap-2">
+    <label for="compare-b" class="mb-0"><i class="bi bi-layout-split me-1"></i>Compare this entry with</label>
+    <input type="hidden" name="a" value="{{ entry.id }}">
+    <select name="b" id="compare-b" class="form-select w-auto">
+      {% for other in comparable %}<option value="{{ other.id }}">{{ other.title }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-outline-primary btn-sm">Compare</button>
+  </form>
+{% endif %}
 
 {% if related %}
   <section class="mt-5">

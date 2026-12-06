@@ -25,8 +25,9 @@
     {% for error in pf.diameter.errors %}<div class="col-12 text-danger small">Diameter: {{ error }}</div>{% endfor %}
   </div>
   <div class="row g-2">
-    <div class="col-md-6">{% include "archive/_field.html" with field=pf.materials_text %}</div>
-    <div class="col-md-6">{% include "archive/_field.html" with field=pf.techniques_text %}</div>
+    <div class="col-md-4">{% include "archive/_field.html" with field=pf.materials_text %}</div>
+    <div class="col-md-4">{% include "archive/_field.html" with field=pf.techniques_text %}</div>
+    <div class="col-md-4">{% include "archive/_field.html" with field=pf.tools_text %}</div>
   </div>
   {% include "archive/_field.html" with field=pf.patterns %}
   <div class="form-label mb-1">Colors of this part</div>

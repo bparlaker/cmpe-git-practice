@@ -40,10 +40,15 @@ from archive.models import (
     CraftEntry,
     CraftType,
     EntryImage,
+    EntryPart,
+    Material,
     Report,
     Story,
     Tag,
+    Technique,
+    Tool,
 )
+from archive.periods import period_year
 from archive.units import to_base
 
 API = "https://commons.wikimedia.org/w/api.php"
@@ -152,6 +157,10 @@ class Command(BaseCommand):
 
     def craft_type(self, data):
         family = Category.objects.filter(name=data.get("family") or "", parent__isnull=False).first()
+        if family is None and data.get("family") and data.get("domain"):
+            # A family (and domain) that is not in the tree yet is created.
+            domain, _ = Category.objects.get_or_create(name=data["domain"], parent=None)
+            family = Category.objects.create(name=data["family"], parent=domain)
         craft_type, created = CraftType.objects.get_or_create(
             name=data["name"],
             defaults={
@@ -200,8 +209,29 @@ class Command(BaseCommand):
             elif d.data_type == A.MULTIPLE:
                 values = value if isinstance(value, list) else [value]
                 AttributeValue.objects.create(entry=entry, definition=d, text="|" + "|".join(values) + "|")
+            elif d.data_type == A.PERIOD:
+                AttributeValue.objects.create(entry=entry, definition=d, text=str(value), number=period_year(str(value)))
             else:
                 AttributeValue.objects.create(entry=entry, definition=d, text=str(value))
+
+        for order, item in enumerate(data.get("parts", [])):
+            part = EntryPart.objects.create(
+                entry=entry,
+                name=item["name"],
+                piece_count=item.get("count", 1),
+                width=item.get("width"),
+                length=item.get("length"),
+                depth=item.get("depth"),
+                diameter=item.get("diameter"),
+                patterns=item.get("patterns", ""),
+                order=order,
+            )
+            part.materials.set([Material.objects.get_or_create(name=n)[0] for n in item.get("materials", [])])
+            part.techniques.set([Technique.objects.get_or_create(name=n)[0] for n in item.get("techniques", [])])
+            part.tools.set([Tool.objects.get_or_create(name=n)[0] for n in item.get("tools", [])])
+        if data.get("parts"):
+            entry.has_parts = True
+            entry.save(update_fields=["has_parts"])
 
         if data.get("colors"):
             entry.colors.set(Color.objects.filter(name__in=data["colors"]))
