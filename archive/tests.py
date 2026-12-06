@@ -16,7 +16,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
-from .models import Color, Comment, CraftEntry, CraftType, EntryPart, Material, Report, Story, StoredFile, Tag
+from .models import Category, Color, Comment, CraftEntry, CraftType, EntryPart, Material, Report, Story, StoredFile, Tag
 from .similar import similar_names
 from .units import from_base, to_base
 
@@ -1043,13 +1043,15 @@ class WorldDemoDataTests(KilimTestData):
         "craft_types": [
             {
                 "name": "Kente cloth",
-                "family": "Flat-woven Rugs",
+                "family": "Strip Weaving",
+                "domain": "Textile Arts",
                 "description": "Strip-woven cloth of the Asante and Ewe.",
                 "still": "yes",
                 "fields": [
                     ["Width", "m", "cm", [], True, True],
                     ["Fibre", "s", "", ["cotton", "silk", "rayon"], True, True],
                     ["Motifs", "mc", "", ["adwinasa", "sika futoro"]],
+                    ["Woven in", "p"],
                 ],
             }
         ],
@@ -1062,7 +1064,8 @@ class WorldDemoDataTests(KilimTestData):
                 "lat": 6.78,
                 "lng": -1.47,
                 "tags": ["ghana", "wedding"],
-                "values": {"Width": [1.2, "m"], "Fibre": "cotton", "Motifs": ["adwinasa"]},
+                "values": {"Width": [1.2, "m"], "Fibre": "cotton", "Motifs": ["adwinasa"], "Woven in": "1975-1978"},
+                "parts": [{"name": "Strip", "count": 24, "width": 10, "materials": ["cotton"], "tools": ["strip loom"]}],
                 "story": "My father wore this cloth at his wedding in 1978.",
                 "photo": 123,
                 "date": "2026-10-20",
@@ -1100,6 +1103,10 @@ class WorldDemoDataTests(KilimTestData):
         self.assertIn("red", [c.name for c in entry.colors.all()])
         self.assertEqual(entry.comments.count(), 1)
         self.assertEqual(entry.stories.count(), 1)
+        self.assertEqual(entry.craft_type.path(), "Textile Arts > Strip Weaving > Kente cloth")
+        self.assertEqual(entry.values.get(definition__name="Woven in").number, 1975)
+        self.assertEqual(entry.parts.get().piece_count, 24)
+        self.assertEqual(entry.parts.get().tools.get().name, "strip loom")
         self.assertEqual(Report.objects.filter(entry=entry).count(), 1)
         self.assertEqual(str(entry.created_at.date()), "2026-10-20")
         self.assertFalse(User.objects.get(username="amara").has_usable_password())
@@ -1112,3 +1119,160 @@ class WorldDemoDataTests(KilimTestData):
 
     def test_missing_file_is_not_an_error(self):
         call_command("load_world_demo_data", "/tmp/does-not-exist.json", verbosity=0)
+
+
+class FreezeFeatureTests(KilimTestData):
+    """
+    The last features before the code freeze: any craft can be defined (new
+    family and domain, many fields, more units), periods are structured, parts
+    have tools, the keyword looks everywhere, and two entries can be compared.
+    """
+
+    def type_data(self, **changes):
+        data = {
+            "name": "Oud",
+            "description": "A short-necked lute.",
+            "still_practiced": "yes",
+            "fields-TOTAL_FORMS": "3",
+            "fields-INITIAL_FORMS": "0",
+            "fields-MIN_NUM_FORMS": "1",
+            "fields-MAX_NUM_FORMS": "60",
+            "fields-0-name": "Number of strings",
+            "fields-0-data_type": "measurement",
+            "fields-0-unit": "pcs",
+            "fields-1-name": "Body wood",
+            "fields-1-data_type": "multiple",
+            "fields-1-allowed_values": "walnut\nmulberry\nrosewood",
+            "fields-2-name": "Made in",
+            "fields-2-data_type": "period",
+        }
+        data.update(changes)
+        return data
+
+    def test_new_family_and_domain_for_a_niche_craft(self):
+        self.client.force_login(self.user)
+        data = self.type_data(new_family="Lutes", new_domain="Musical Instruments")
+        response = self.client.post(reverse("define_craft_type"), data)
+        oud = CraftType.objects.get(name="Oud")
+        self.assertRedirects(response, reverse("add_entry", args=[oud.id]))
+        self.assertEqual(oud.path(), "Musical Instruments > Lutes > Oud")
+        self.assertEqual(oud.attributes.get(name="Number of strings").unit, "pcs")
+        # The new family is in the browse tree and can be used by the next type.
+        self.assertContains(self.client.get(reverse("browse")), "Lutes")
+
+    def test_new_family_needs_a_domain_and_warns_about_similar_names(self):
+        self.client.force_login(self.user)
+        response = self.client.post(reverse("define_craft_type"), self.type_data(new_family="Lutes"))
+        self.assertContains(response, "Say which domain")
+        # "Potery" is almost the existing family "Pottery".
+        data = self.type_data(new_family="Potery", new_domain="Ceramics and Tiles")
+        response = self.client.post(reverse("define_craft_type"), data)
+        self.assertContains(response, "A similar family already exists")
+        self.assertFalse(CraftType.objects.filter(name="Oud").exists())
+        # An existing family typed again is simply used.
+        data = self.type_data(new_family="pottery", new_domain="Ceramics and Tiles")
+        self.client.post(reverse("define_craft_type"), data)
+        self.assertEqual(CraftType.objects.get(name="Oud").category.name, "Pottery")
+        self.assertEqual(Category.objects.filter(name__iexact="pottery").count(), 1)
+
+    def test_craft_type_page_can_add_more_fields(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("define_craft_type"))
+        self.assertContains(response, 'id="add-field"')
+        self.assertContains(response, "fields-__prefix__-name")
+
+    def test_new_units(self):
+        self.assertEqual(to_base(2, "l"), 2000)
+        self.assertEqual(to_base(10, "in"), 25.4)
+        self.assertEqual(to_base(11, "pcs"), 11)
+        self.assertEqual(from_base(453.592, "lb"), 1)
+
+    def test_period_is_structured(self):
+        period = self.field("Production period")
+        self.client.force_login(self.user)
+        # Any text is not accepted any more.
+        response = self.client.post(
+            reverse("add_entry", args=[self.kilim.id]), {**self.kilim_data(), period: "a long time ago"}
+        )
+        self.assertContains(response, "Write a year (1965)")
+        self.assertFalse(CraftEntry.objects.exists())
+        for typed, kind, saved, year in [
+            ("1965", "", "1965", 1965),
+            ("1950 - 1970", "", "1950-1970", 1950),
+            ("23.04.1965", "", "1965-04-23", 1965),
+            ("19", "century", "19th century", 1800),
+            ("", "unknown", "unknown", None),
+        ]:
+            entry = self.add_kilim(title="Kilim " + (typed or "unknown"), **{period: typed, period + "_unit": kind})
+            value = entry.values.get(definition__name="Production period")
+            self.assertEqual((value.text, value.number), (saved, year))
+
+    def test_filter_by_years(self):
+        period = self.kilim.attributes.get(name="Production period").id
+        self.add_kilim(title="Old kilim", **{f"attr_{period}": "1890-1900"})
+        self.add_kilim(title="New kilim", **{f"attr_{period}": "1975"})
+        response = self.client.get(
+            reverse("entry_list"), {"craft_type": self.kilim.id, f"pmin_{period}": "1950", f"pmax_{period}": "1980"}
+        )
+        self.assertContains(response, "New kilim")
+        self.assertNotContains(response, "Old kilim")
+
+    def part(self, **changes):
+        data = {
+            "has_parts": "True",
+            "parts-TOTAL_FORMS": "1",
+            "parts-INITIAL_FORMS": "0",
+            "parts-MIN_NUM_FORMS": "0",
+            "parts-MAX_NUM_FORMS": "30",
+            "parts-0-name": "Saddle bag",
+            "parts-0-piece_count": "2",
+            "parts-0-unit": "cm",
+            "parts-0-materials_text": "goat hair",
+            "parts-0-techniques_text": "cicim",
+            "parts-0-tools_text": "ground loom, kirkit comb",
+        }
+        data.update(changes)
+        return data
+
+    def test_parts_have_tools_and_everything_is_searchable(self):
+        entry = self.add_kilim(title="Nomad set", **self.part())
+        self.add_kilim(title="Plain kilim")
+        self.assertEqual(sorted(t.name for t in entry.parts.get().tools.all()), ["ground loom", "kirkit comb"])
+        self.assertContains(self.client.get(entry.get_absolute_url()), "ground loom")
+        url = reverse("entry_list")
+
+        def titles(**params):
+            page = self.client.get(url, params).content.decode()
+            return ("Nomad set" in page, "Plain kilim" in page)
+
+        # The keyword looks in parts, tools, field values and the place, and every word must match.
+        self.assertEqual(titles(q="kirkit"), (True, False))
+        self.assertEqual(titles(q="goat hair Kayseri elibelinde"), (True, False))
+        self.assertEqual(titles(q="goat hair Sivas"), (False, False))
+        self.assertEqual(titles(q="natural"), (True, True))
+        self.assertEqual(titles(tool="ground loom"), (True, False))
+        self.assertEqual(titles(material="goat"), (True, False))
+        self.assertEqual(titles(technique="cicim"), (True, False))
+        api = self.client.get("/api/entries/", {"tool": "kirkit"}).json()
+        self.assertEqual([e["title"] for e in api["results"]], ["Nomad set"])
+        self.assertEqual(api["results"][0]["parts"][0]["tools"], ["ground loom", "kirkit comb"])
+
+    def test_compare_two_entries(self):
+        first = self.add_kilim(title="Kilim one")
+        second = self.add_kilim(title="Kilim two", **{self.field("Length"): "250"})
+        page = self.client.get(first.get_absolute_url())
+        self.assertContains(page, "Compare this entry with")
+        response = self.client.get(reverse("compare"), {"a": first.id, "b": second.id})
+        self.assertContains(response, "Kilim one")
+        self.assertContains(response, "250 cm")
+        rows = {row["name"]: row["same"] for row in response.context["rows"]}
+        self.assertFalse(rows["Length"])
+        self.assertTrue(rows["Width"])
+        self.assertEqual(self.client.get(reverse("compare"), {"a": first.id, "b": "x"}).status_code, 404)
+
+    def test_search_and_entry_forms_still_open(self):
+        self.client.force_login(self.user)
+        page = self.client.get(reverse("entry_list"), {"craft_type": self.kilim.id})
+        self.assertContains(page, "Production period (years)")
+        self.assertContains(page, "Material of a part")
+        self.assertContains(self.client.get(reverse("add_entry", args=[self.kilim.id])), "A range of years")

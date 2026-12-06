@@ -16,6 +16,7 @@ from .models import (
     Story,
     Tag,
     Technique,
+    Tool,
 )
 
 
@@ -51,7 +52,7 @@ class EntryImageInline(admin.TabularInline):
 class EntryPartInline(admin.StackedInline):
     model = EntryPart
     extra = 0
-    filter_horizontal = ["materials", "techniques", "colors"]
+    filter_horizontal = ["materials", "techniques", "tools", "colors"]
 
 
 @admin.register(CraftEntry)
@@ -71,6 +72,7 @@ class StoryAdmin(admin.ModelAdmin):
 admin.site.register(Favorite)
 admin.site.register(Material)
 admin.site.register(Technique)
+admin.site.register(Tool)
 
 
 admin.site.register(Color)

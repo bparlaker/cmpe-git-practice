@@ -17,8 +17,10 @@ from .models import (
     Story,
     Tag,
     Technique,
+    Tool,
 )
 from .similar import same_name_exists, similar_names
+from .periods import KINDS, parse_period, period_kind, period_year
 from .units import to_base, from_base, units_like
 
 
@@ -235,17 +237,17 @@ class EntryForm(forms.Form):
             choices = [("", "---"), ("Yes", "Yes"), ("No", "No")]
             return {name: forms.ChoiceField(label=label, choices=choices, required=d.required)}
         if d.data_type == AttributeDefinition.PERIOD:
+            # Demo feedback: not any text, but a year, a range, an exact date,
+            # a century or "unknown". The second box chooses the kind, the
+            # text is checked in clean() (see periods.py).
             return {
                 name: forms.CharField(
                     label=label,
                     max_length=50,
-                    required=d.required,
-                    # A placeholder instead of a "for example" help text (demo
-                    # feedback): it disappears when the user starts typing.
-                    widget=forms.TextInput(
-                        attrs={"placeholder": "1965, 1950-1970, Ottoman period or unknown"}
-                    ),
-                )
+                    required=False,
+                    widget=forms.TextInput(attrs={"placeholder": "1965, 1950-1970, 1965-04-23 or 19th century"}),
+                ),
+                name + "_unit": forms.ChoiceField(label=label + " kind", choices=KINDS, required=False),
             }
         # Short text, for example the maker's name.
         return {name: forms.CharField(label=label, max_length=100, required=d.required)}
@@ -274,6 +276,8 @@ class EntryForm(forms.Form):
                 self.initial[name] = v.multiple_values()
             else:
                 self.initial[name] = v.text
+                if v.definition.data_type == AttributeDefinition.PERIOD:
+                    self.initial[name + "_unit"] = period_kind(v.text)
 
     def clean_images(self):
         images = self.cleaned_data.get("images") or []
@@ -312,6 +316,19 @@ class EntryForm(forms.Form):
                 + " Fix the tag, or tick the box below to create it anyway.",
             )
         cleaned["tags"] = names
+
+        # Periods: check the text and bring it to one clean form.
+        for d in self.definitions:
+            if d.data_type != AttributeDefinition.PERIOD:
+                continue
+            name = f"attr_{d.id}"
+            text, error = parse_period(cleaned.get(name, ""), cleaned.get(name + "_unit", ""))
+            if error:
+                self.add_error(name, error)
+            elif d.required and not text:
+                self.add_error(name, "This field is required. Choose Unknown if nobody knows.")
+            else:
+                cleaned[name] = text
         return cleaned
 
     def attribute_fields(self):
@@ -342,6 +359,9 @@ class EntryForm(forms.Form):
                 result.append((d, to_base(value, unit), ""))
             elif d.data_type == AttributeDefinition.MULTIPLE:
                 result.append((d, None, "|" + "|".join(value) + "|"))
+            elif d.data_type == AttributeDefinition.PERIOD:
+                # The first year is saved as a number too, for the year filter.
+                result.append((d, period_year(value), value))
             else:
                 result.append((d, None, value))
         return result
@@ -382,6 +402,11 @@ class PartForm(forms.ModelForm):
         label="Techniques",
         widget=forms.TextInput(attrs={"placeholder": "for example: slit tapestry", "list": "technique-names"}),
     )
+    tools_text = forms.CharField(
+        required=False,
+        label="Tools",
+        widget=forms.TextInput(attrs={"placeholder": "for example: loom, shuttle", "list": "tool-names"}),
+    )
     colors = forms.ModelMultipleChoiceField(
         queryset=Color.objects.all(), widget=ColorCheckboxes, required=False
     )
@@ -405,6 +430,7 @@ class PartForm(forms.ModelForm):
                 self.initial[name] = f"{value:g}" if value is not None else None
             self.initial["materials_text"] = ", ".join(m.name for m in self.instance.materials.all())
             self.initial["techniques_text"] = ", ".join(t.name for t in self.instance.techniques.all())
+            self.initial["tools_text"] = ", ".join(t.name for t in self.instance.tools.all())
             self.initial["colors"] = list(self.instance.colors.all())
         add_bootstrap_classes(self)
 
@@ -428,6 +454,7 @@ class PartForm(forms.ModelForm):
             part.techniques.set(
                 [Technique.objects.get_or_create(name=n)[0] for n in names_from_text(self.cleaned_data["techniques_text"])]
             )
+            part.tools.set([Tool.objects.get_or_create(name=n)[0] for n in names_from_text(self.cleaned_data["tools_text"])])
             part.colors.set(self.cleaned_data["colors"])
         return part
 
@@ -493,7 +520,21 @@ class CraftTypeForm(forms.ModelForm):
 
     confirm_new_name = forms.BooleanField(
         required=False,
-        label="This is really a new craft type, not one of the suggested ones",
+        label="This is really a new name, not one of the suggested ones",
+    )
+    # Demo feedback: the fixed families were too limiting. A user can make a
+    # new family, and also a new domain for it, when nothing in the list fits.
+    new_family = forms.CharField(
+        required=False,
+        max_length=100,
+        label="Or a new family",
+        widget=forms.TextInput(attrs={"placeholder": "for example: Basketry"}),
+    )
+    new_domain = forms.CharField(
+        required=False,
+        max_length=100,
+        label="Domain of the new family",
+        widget=forms.TextInput(attrs={"placeholder": "an existing domain or a new one", "list": "domain-names"}),
     )
 
     class Meta:
@@ -517,8 +558,41 @@ class CraftTypeForm(forms.ModelForm):
     def clean_still_practiced(self):
         return self.cleaned_data.get("still_practiced") or "unknown"
 
+    def check_new_family(self, cleaned):
+        family = " ".join(cleaned.get("new_family", "").split())
+        domain = " ".join(cleaned.get("new_domain", "").split())
+        cleaned["new_family"], cleaned["new_domain"] = family, domain
+        if not family:
+            return
+        if not domain:
+            self.add_error("new_domain", "Say which domain the new family belongs to: an existing one or a new name.")
+            return
+        families = list(Category.objects.exclude(parent=None).values_list("name", flat=True))
+        if family.lower() in [f.lower() for f in families]:
+            return  # it exists, I will simply use it
+        close = similar_names(family, families, max_distance=2)
+        if close and not cleaned.get("confirm_new_name"):
+            self.add_error(
+                "new_family",
+                f'A similar family already exists: {", ".join(close)}. Choose it from the list, or tick the box below.',
+            )
+
+    def family_to_use(self):
+        """The family for the new craft type: the chosen one, a new one, or None."""
+        data = self.cleaned_data
+        if not data.get("new_family"):
+            return data.get("category")
+        existing = Category.objects.exclude(parent=None).filter(name__iexact=data["new_family"]).first()
+        if existing:
+            return existing
+        domain = Category.objects.filter(parent=None, name__iexact=data["new_domain"]).first()
+        if domain is None:
+            domain = Category.objects.create(name=data["new_domain"], parent=None)
+        return Category.objects.create(name=data["new_family"], parent=domain)
+
     def clean(self):
         cleaned = super().clean()
+        self.check_new_family(cleaned)
         name = cleaned.get("name", "")
         existing = list(CraftType.objects.values_list("name", flat=True))
         if name and same_name_exists(name, existing):
@@ -561,8 +635,9 @@ class AttributeDefinitionForm(forms.ModelForm):
         return cleaned
 
 
-# A list of field forms under the craft type form. "extra=3" shows three
-# empty rows, and at least one field is required.
+# A list of field forms under the craft type form. Three empty rows to start,
+# the "Add another field" button adds more in the browser (up to 60), and at
+# least one field is required.
 AttributeFormSet = forms.inlineformset_factory(
     CraftType,
     AttributeDefinition,
@@ -570,6 +645,7 @@ AttributeFormSet = forms.inlineformset_factory(
     extra=3,
     min_num=1,
     validate_min=True,
+    max_num=60,
     can_delete=False,
 )
 
@@ -639,6 +715,10 @@ class FilterForm(forms.Form):
         label="Place",
         widget=forms.TextInput(attrs={"placeholder": "Kayseri, Anatolia..."}),
     )
+    # What the parts of an object are made of and made with.
+    material = forms.CharField(required=False, label="Material of a part", widget=forms.TextInput(attrs={"list": "material-names"}))
+    technique = forms.CharField(required=False, label="Technique of a part", widget=forms.TextInput(attrs={"list": "technique-names"}))
+    tool = forms.CharField(required=False, label="Tool", widget=forms.TextInput(attrs={"list": "tool-names"}))
     # "south,west,north,east", filled in by "Search this area" on the map.
     area = forms.CharField(required=False, widget=forms.HiddenInput)
 
@@ -661,6 +741,15 @@ class FilterForm(forms.Form):
                         choices=[(u, u) for u in units], required=False, label="unit"
                     )
                     self.attribute_filters.append((d, "measurement"))
+                elif d.data_type == AttributeDefinition.PERIOD:
+                    self.fields[f"pmin_{d.id}"] = forms.IntegerField(required=False, label=f"{d.name} from year")
+                    self.fields[f"pmax_{d.id}"] = forms.IntegerField(required=False, label="to year")
+                    self.attribute_filters.append((d, "period"))
+                elif d.data_type == AttributeDefinition.YES_NO:
+                    self.fields[f"val_{d.id}"] = forms.ChoiceField(
+                        choices=[("", "Any"), ("Yes", "Yes"), ("No", "No")], required=False, label=d.name
+                    )
+                    self.attribute_filters.append((d, "choice"))
                 elif d.data_type in (AttributeDefinition.SINGLE, AttributeDefinition.MULTIPLE):
                     choices = [("", "Any")] + [(c, c) for c in d.choices_list()]
                     self.fields[f"val_{d.id}"] = forms.ChoiceField(choices=choices, required=False, label=d.name)
@@ -685,6 +774,8 @@ class FilterForm(forms.Form):
         for d, kind in self.attribute_filters:
             if kind == "measurement":
                 rows.append((d, kind, [self[f"min_{d.id}"], self[f"max_{d.id}"], self[f"unit_{d.id}"]]))
+            elif kind == "period":
+                rows.append((d, kind, [self[f"pmin_{d.id}"], self[f"pmax_{d.id}"]]))
             else:
                 rows.append((d, kind, [self[f"val_{d.id}"]]))
         return rows
