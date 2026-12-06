@@ -1033,3 +1033,82 @@ class FinalApiTests(KilimTestData):
         schema = self.client.get("/api/schema/").content
         for path in [b"/api/entries/{id}/stories/", b"/api/entries/{id}/save/", b"/api/saved/", b"area"]:
             self.assertIn(path, schema)
+
+
+class WorldDemoDataTests(KilimTestData):
+    """The loader of the big demo data set. The photo download is replaced by a small picture."""
+
+    DATA = {
+        "users": ["amara", "kenji"],
+        "craft_types": [
+            {
+                "name": "Kente cloth",
+                "family": "Flat-woven Rugs",
+                "description": "Strip-woven cloth of the Asante and Ewe.",
+                "still": "yes",
+                "fields": [
+                    ["Width", "m", "cm", [], True, True],
+                    ["Fibre", "s", "", ["cotton", "silk", "rayon"], True, True],
+                    ["Motifs", "mc", "", ["adwinasa", "sika futoro"]],
+                ],
+            }
+        ],
+        "entries": [
+            {
+                "type": "Kente cloth",
+                "title": "My father's kente from Bonwire",
+                "owner": "amara",
+                "place": "Bonwire",
+                "lat": 6.78,
+                "lng": -1.47,
+                "tags": ["ghana", "wedding"],
+                "values": {"Width": [1.2, "m"], "Fibre": "cotton", "Motifs": ["adwinasa"]},
+                "story": "My father wore this cloth at his wedding in 1978.",
+                "photo": 123,
+                "date": "2026-10-20",
+                "comments": [["kenji", "The strips are so even."]],
+                "stories": [["kenji", "I saw weavers in Bonwire work on a cloth like this."]],
+                "reports": [["kenji", "wrong_value", "The width looks too small for a man's cloth."]],
+            }
+        ],
+    }
+
+    def run_loader(self, photo):
+        import json
+        import tempfile
+        from unittest import mock
+
+        from archive.management.commands import load_world_demo_data as loader
+
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+            json.dump(self.DATA, f)
+        with mock.patch.object(loader, "fetch_photo", return_value=photo), mock.patch.object(loader.time, "sleep"):
+            call_command("load_world_demo_data", f.name, verbosity=0)
+
+    def photo(self):
+        out = io.BytesIO()
+        Image.new("RGB", (60, 40), (178, 34, 34)).save(out, "JPEG")
+        return out.getvalue(), "A. Photographer, CC BY-SA 4.0, via Wikimedia Commons", "https://commons.wikimedia.org/wiki/File:X.jpg"
+
+    def test_loader_adds_everything_once(self):
+        self.run_loader(self.photo())
+        self.run_loader(self.photo())
+        entry = CraftEntry.objects.get(title="My father's kente from Bonwire")
+        self.assertEqual(entry.values.get(definition__name="Width").number, 120)
+        self.assertEqual(entry.images.get().credit, "A. Photographer, CC BY-SA 4.0, via Wikimedia Commons")
+        # The photo is red, so the guessed color is red.
+        self.assertIn("red", [c.name for c in entry.colors.all()])
+        self.assertEqual(entry.comments.count(), 1)
+        self.assertEqual(entry.stories.count(), 1)
+        self.assertEqual(Report.objects.filter(entry=entry).count(), 1)
+        self.assertEqual(str(entry.created_at.date()), "2026-10-20")
+        self.assertFalse(User.objects.get(username="amara").has_usable_password())
+        page = self.client.get(entry.get_absolute_url())
+        self.assertContains(page, "A. Photographer, CC BY-SA 4.0")
+
+    def test_no_photo_means_no_entry(self):
+        self.run_loader(None)
+        self.assertFalse(CraftEntry.objects.filter(title="My father's kente from Bonwire").exists())
+
+    def test_missing_file_is_not_an_error(self):
+        call_command("load_world_demo_data", "/tmp/does-not-exist.json", verbosity=0)
