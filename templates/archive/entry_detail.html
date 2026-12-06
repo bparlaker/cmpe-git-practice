@@ -73,6 +73,11 @@
         <div class="no-photo rounded-4 mb-2"><i class="bi bi-image me-1"></i> no photo yet</div>
       {% endif %}
     {% endwith %}
+    {% with first=entry.images.first %}
+      {% if first.credit %}
+        <p class="small text-muted mb-1">Photo: {% if first.source_url %}<a href="{{ first.source_url }}" target="_blank" rel="noopener noreferrer">{{ first.credit }}</a>{% else %}{{ first.credit }}{% endif %}</p>
+      {% endif %}
+    {% endwith %}
     {# The caption with the key attributes (FR-3.7) #}
     <p class="caption-line"><i class="bi bi-rulers me-1"></i>{{ entry.caption }}</p>
   </div>
