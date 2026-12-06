@@ -139,6 +139,15 @@ OTHER_STORIES = [
 ]
 
 
+# Entries typed in the demo and the user tests only to try the form.
+TRIAL_ENTRIES = [
+    ("Small kilim from Bergama", "test"),
+    ("Berker'in kilimi", "test"),
+    ("Tree of life kilim from Malatya", "Jane"),
+    ("Çiçekli ebru, annemin hediyesi", "Hatice"),
+]
+
+
 class Command(BaseCommand):
     help = "Makes the demo entries richer (longer stories, other people's stories, parts, photo texts)."
 
@@ -193,7 +202,16 @@ class Command(BaseCommand):
             entry.save(update_fields=["has_parts"])
             changed.append("parts: Grandmother's kilim from Kayseri")
 
-        # 5. Old measurements with floating point noise (110.00000000000001 -> 110).
+        # 5. Entries that were only typed to try the form (story "test" or empty,
+        # no real photo) are hidden, not deleted: the admin can show them again.
+        for title, owner in TRIAL_ENTRIES:
+            for entry in CraftEntry.objects.filter(title=title, owner__username=owner, is_hidden=False):
+                if entry.personal_story.strip().lower() in ("", "test", "deneme"):
+                    entry.is_hidden = True
+                    entry.save(update_fields=["is_hidden"])
+                    changed.append(f"hidden trial entry: {title}")
+
+        # 6. Old measurements with floating point noise (110.00000000000001 -> 110).
         for value in AttributeValue.objects.exclude(number=None):
             if value.number != round(value.number, 6):
                 value.number = round(value.number, 6)
