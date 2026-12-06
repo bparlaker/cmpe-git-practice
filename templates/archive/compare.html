@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Compare{% endblock %}
+{% block content %}
+<h1 class="h2 mb-1">Compare two entries</h1>
+<p class="text-muted">The same fields next to each other. Rows with a different value are marked.</p>
+
+<div class="panel">
+  <div class="table-responsive">
+    <table class="table align-middle compare-table mb-0">
+      <thead>
+        <tr>
+          <th></th>
+          <th>
+            {% with image=first.images.first %}{% if image %}<img src="{{ image.image.url }}" alt="{{ image.alt_text|default:first.title }}" class="compare-photo">{% endif %}{% endwith %}
+            <a href="{{ first.get_absolute_url }}">{{ first.title }}</a>
+          </th>
+          <th>
+            {% with image=second.images.first %}{% if image %}<img src="{{ image.image.url }}" alt="{{ image.alt_text|default:second.title }}" class="compare-photo">{% endif %}{% endwith %}
+            <a href="{{ second.get_absolute_url }}">{{ second.title }}</a>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr class="{% if not row.same %}compare-different{% endif %}">
+            <th>{{ row.name }}</th>
+            <td>{{ row.a|default:"-" }}</td>
+            <td>{{ row.b|default:"-" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
