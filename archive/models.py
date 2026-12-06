@@ -390,6 +390,10 @@ class EntryImage(models.Model):
     alt_text = models.CharField(max_length=200, blank=True)
     # When the photo was taken, which can be long after the object was made.
     taken_on = models.DateField(null=True, blank=True)
+    # Who made the photo and under which licence, when it is not the user's
+    # own photo (the demo photos come from Wikimedia Commons). Shown under the photo.
+    credit = models.CharField(max_length=300, blank=True)
+    source_url = models.URLField(max_length=500, blank=True)
 
     def __str__(self):
         return f"Image of {self.entry}"
