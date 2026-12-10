@@ -1,6 +1,6 @@
 # Demo data on the live site
 
-The live site (https://local-art-archive.onrender.com) has two sets of demo data: 9 first demo entries from Turkey (this part and the two parts below) and 226 world demo entries that I added for the final demo (see "World demo data" at the end). The first 9 are there so the archive is not empty in the demo. The entries, the users `ayse` and `mehmet`, the comments and the personal stories are made up for the demo. The two demo users have no password, nobody can log in with them.
+The live site (https://local-art-archive.onrender.com) has three sets of demo data: 9 first demo entries from Turkey (this part and the two parts below), 226 world demo entries that I added for the final demo (see "World demo data"), and more data that was entered on the live site after the code freeze and is not in this repository (see "Data entered on the live site" at the end). The first 9 are there so the archive is not empty in the demo. The entries, the users `ayse` and `mehmet`, the comments and the personal stories are made up for the demo. The two demo users have no password, nobody can log in with them.
 
 ## After the MVP demo
 
@@ -57,6 +57,19 @@ The loader command and everything else in the code was finished before the freez
 ### Running it again
 
 The command skips an entry when the same owner already has an entry with the same title. It stops after 8 minutes (`--minutes`) so a deploy does not time out, and the next deploy goes on from there. It can run many times without making duplicates.
+
+## Data entered on the live site (not in the repository)
+
+After the code freeze I did not want to change anything on GitHub, but the archive still had only 50 craft types. So the rest of the demo data was entered through the site itself and the Django admin, with the help of an AI assistant (see `AI_USAGE.md`, part 14). I write it down here so nobody looks for it in `demo/world.json`.
+
+- **07.12.2026, more crafts:** 350 new craft types with one entry each. Every entry has its own owner, a demo user without a password. About 25 of these entries are described by their parts. With them the site has 400 craft types in 12 domains.
+- **07.12.2026, a quality pass:** a second paragraph for the personal stories of 111 entries, 259 new comments (every entry has at least one, never by its owner), 30 new stories of other members and 18 new reports with a text (on entries, craft types and tags).
+- **08.12.2026, the final demo:** entry 591, "Dedemin aslan başlı lületaşı piposu", was added live in the demo with the `test` account. It was prepared before the demo. Its story is made up, and the photo is "Meerschaum pipe depicting a lion, Museu Frederic Marès" by Joe Mabel from Wikimedia Commons (public domain). On 10.12 its width was corrected from 160 cm to 16 cm (in the demo I typed 160 for millimetres and left the unit on cm).
+- **Numbers on 08.12.2026:** 585 visible entries, 400 craft types, 506 places, 415 contributors, 683 comments, 82 stories of other members, 34 open reports.
+
+The same rules as for the world demo data: all persons, stories, comments and reports are made up, and every photo is from Wikimedia Commons with its author and licence under it. The entries, comments and three reports of my real user testers (30.11) were not changed.
+
+**What this means:** this data lives only in the database of the live site. If the database is reset, a new deploy brings back the first 9 entries and the 226 world entries, but not these.
 
 ## Known limit
 

@@ -204,3 +204,17 @@ stateDiagram-v2
 16. **Location search:** a place name filter and a map area filter (`area=south,west,north,east`).
 17. **Smaller additions from the other demos:** a video link, "still made today?" on the craft type, colors as swatches with their code, more dimensions for Çini (thickness, diameter).
 18. **Numbers with a comma:** "1,5" is read as 1.5, and the number boxes are text boxes with a decimal keyboard on phones.
+
+## 7. Changes at the code freeze (PR #63)
+
+The idea of this part: any craft from any culture must fit, not only the four Turkish types I started with.
+
+19. **New family and domain from the craft type page.** If no family fits, the user types a new family and, if needed, a new domain (`CraftTypeForm`). The similar name check also runs for the new family name.
+20. **More units.** Inch and foot, ounce and pound, ml and litre, and a plain count (`archive/units.py`). Each group has its own base unit (cm, g, ml).
+21. **Structured period** (`archive/periods.py`). A period is a year, a range of years, an exact date, a century or "unknown". The first year is read from the text, so the search can filter by years.
+22. **Tools.** A part has tools next to its materials and techniques (`Tool`), from a list that grows when a user types a new name.
+23. **Wider search** (`archive/search.py`). The keyword looks in every field value, the parts, tags, colors and stories, and every word must be found. There are filters for the material, technique and tool of a part. The search page and the API call the same function.
+24. **Compare.** `/compare/?a=..&b=..` shows two entries of the same craft type side by side and marks the rows with a different value.
+
+The class diagram in section 2 shows the model up to point 18. `Tool` (point 22) is not drawn in it. It is built like `Material` and `Technique`.
+
