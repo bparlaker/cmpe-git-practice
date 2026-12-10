@@ -13,11 +13,11 @@ Everything the Final Milestone Specification asks for, with a link to where it i
 - **OpenAPI schema:** https://local-art-archive.onrender.com/api/schema/
 - **Dockerized:** yes, [Dockerfile](../Dockerfile) and [docker-compose.yml](../docker-compose.yml)
 - **Install and run instructions (Docker and system requirements):** [README, "Run the project"](../README.md#run-the-project) and the wiki page [System Manual](https://github.com/bparlaker/cmpe-git-practice/wiki/System-Manual)
-- **Test accounts:** given on Moodle with the submission and in the final report
+- **Test accounts:** the usernames are in the final report (section 2), the passwords are given on Moodle with the submission
 
 ## The final report
 
-- **Final report (PDF):** `deliverables/final_report_parlaker.pdf`, added by the report deadline (11.12.2026)
+- **Final report (PDF):** [final_report_parlaker.pdf](final_report_parlaker.pdf)
 - **MVP report and milestone review:** [reports/m2_parlaker.md](../reports/m2_parlaker.md)
 
 ## Documents
@@ -39,5 +39,5 @@ Everything the Final Milestone Specification asks for, with a link to where it i
 
 ## Demo video
 
-- **Final demo video (5 minutes at most):** linked from the final report and added to the release page by the report deadline
+- **Final demo video (4 minutes 39 seconds):** [final_demo_video_parlaker.mp4](https://github.com/bparlaker/cmpe-git-practice/releases/download/v0.9/final_demo_video_parlaker.mp4), on the [v0.9 release page](https://github.com/bparlaker/cmpe-git-practice/releases/tag/v0.9)
 - **MVP demo video:** on the [milestone-2 release](https://github.com/bparlaker/cmpe-git-practice/releases/tag/milestone-2)
