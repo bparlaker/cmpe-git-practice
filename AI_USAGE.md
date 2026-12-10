@@ -1,6 +1,6 @@
 # AI usage
 
-This file lists where I used AI in this project: what the AI helped with, how much I relied on it, how I checked the result, and what I changed and why. A short summary is in the milestone report (section 8 of `reports/m2_parlaker.md`).
+This file lists where I used AI in this project: what the AI helped with, how much I relied on it, how I checked the result, and what I changed and why. A short summary is in the MVP report (section 8 of `reports/m2_parlaker.md`) and in the final report (section 3 of `deliverables/final_report_parlaker.pdf`). Parts 1 to 11 are from the MVP, parts 12 to 18 are from the final milestone.
 
 Using AI does not change who is responsible. Everything in this repository is my work to explain and defend, also the parts the AI wrote.
 
@@ -8,6 +8,10 @@ Using AI does not change who is responsible. Everything in this repository is my
 
 - **Claude (Anthropic), in the Claude desktop app (Cowork mode).** I used it in chat, and it also worked in my GitHub repository, on the Render dashboard and on the live site through the browser inside the app, while I was logged in. I logged in myself every time. Claude never typed a password, a token or a secret.
 - **Other AI tools:** none.
+
+## Inline comments in the code
+
+The code has no comments that mark single lines or functions as written by AI. Almost all of the code was generated, so such a mark would stand on every function and say nothing. I declare it for whole parts instead, in this file and in the final report, and many commits show Claude as co-author.
 
 ## Levels of reliance
 
@@ -24,6 +28,7 @@ What I did not let the AI do:
 - Enter my passwords or secrets (GitHub, Render, the admin and test accounts).
 - Do the user tests for me. When I asked if Claude could write results for test users, it said no, because that would be fake data. The tests in `docs/user-tests.md` are done with real people, and the AI walkthrough is labelled "not a user test".
 - Post on Moodle or submit anything there.
+- Give the demos or answer the questions in them.
 
 ## Details
 
@@ -59,7 +64,7 @@ In "how I validated" I check two things: is it correct (verification), and is it
 
 ### 5. Tests
 
-- **What the AI helped with:** the unit tests (57 now) and the GitHub Actions workflow.
+- **What the AI helped with:** the unit tests (57 at the MVP, 112 at the code freeze) and the GitHub Actions workflow.
 - **Reliance:** major generation.
 - **How I validated it:** the tests run on every pull request. In the report each requirement is linked to its test, or it is marked as not tested, so I can see what is covered and what is not (the JavaScript is not).
 - **What I modified and why:** I added tests for login, password hashing and the photo size limit (PR #47), because these are the security parts and they were missing.
@@ -103,12 +108,59 @@ In "how I validated" I check two things: is it correct (verification), and is it
 - **What the AI helped with:** speaking notes for the class presentations, the MVP demo script and scenario, and study material for the midterm. The feedback from the demo comes from my own notes in class.
 - **Reliance:** partial generation. I gave the presentations and answer the questions myself.
 
+### 12. Code of the final release (PR #57 to #63)
+
+- **What the AI helped with:** everything that came after the MVP demo: parts, stories of other people, "Made by" as a choice, craft types without a family or with a new family and domain, more units, structured periods, tools, photo texts and credits, location search, related search, compare, saved entries, the new look of the site, and the API for these features. Also 55 new tests.
+- **Reliance:** major generation.
+- **How I validated it:** 112 unit tests in GitHub Actions on every pull request, checks on the live site after each deploy, and the final demo. What to build came from my own notes of the MVP demo feedback (the milestone review in `reports/m2_parlaker.md`).
+- **What I modified and why:** I asked for a second part at the code freeze (PR #63), because the first part still fitted mostly Turkish crafts. A craft from any culture should fit: new families and domains, inch and pound, a century or "unknown" as a period.
+
+### 13. World demo data in the repository (`demo/world.json`)
+
+- **What the AI helped with:** 226 entries from 36 countries with their craft types, demo users, comments, stories and reports, and the loader command that takes the photos from Wikimedia Commons.
+- **Reliance:** major generation. All persons and stories are made up, `docs/demo-data.md` says so.
+- **How I validated it:** the loader takes a photo only when the licence is CC0, CC BY, CC BY-SA or public domain, and saves the author and the licence with it. Three tests cover the loader.
+- **What I modified and why:** I asked for it because the MVP demo feedback said the archive had only a few entries of two or three crafts.
+
+### 14. Demo data entered on the live site after the code freeze (07.12)
+
+- **What the AI helped with:** 350 more craft types with one entry each, every entry under its own demo user without a password. Then a quality pass: longer stories for 111 entries, 259 comments, 30 stories of other members and 18 reports with a text. Claude wrote them and entered them through the site and the Django admin in my logged-in browser.
+- **Reliance:** major generation. All of it is made up. It is only in the live database, not in this repository (see `docs/demo-data.md`).
+- **How I validated it:** checks on the live site: no entry without a photo and a photo text, no duplicate titles, no empty craft type. The data of my real user testers was not touched.
+- **What I modified and why:** I asked for one entry per craft type under its own account, and for stories that read like family stories and not like two sentences. I did not want any change on GitHub after the freeze, so this went in through the site.
+
+### 15. Final demo (08.12)
+
+- **What the AI helped with:** the demo flow, a text file with the values to paste, a study page about meerschaum carving, and help with API questions during the demo session.
+- **Reliance:** partial generation. I gave the demo and answered the questions myself.
+- **How I validated it:** the flow was tried on the live site before the demo. This found problems that no test had shown (a slow export, an admin page that does not open, a place search that goes to Italy). They are listed in the final report.
+- **What is made up:** the entry I added live (a meerschaum pipe, entry 591) was prepared before with Claude. Its story is not a real family story, and the photo is a museum piece from Wikimedia Commons (Joe Mabel, public domain).
+- **One correction after the demo:** I had typed the width as 160 (millimetres) and left the unit on cm. On 10.12 Claude corrected it to 16 cm on my instruction. Nothing else in the entry was changed.
+
+### 16. Final report
+
+- **What the AI helped with:** the whole report: the text, the requirement table with links to the lines of the v0.9 tag, the three API scenarios (run for real, the answers are real), a new page speed measurement and the PDF.
+- **Reliance:** major generation.
+- **How I validated it:** the report follows the list of the Final Milestone Specification point by point. I asked for honest "not completed" marks (FR-2.5 for attribute names, Docker never run). I read it before I signed it.
+
+### 17. Final demo video
+
+- **What the AI helped with:** screenshots of the live site with a caption under each, put together into a video with ffmpeg.
+- **Reliance:** major generation.
+- **How I validated it:** it shows only real pages of the live site, and its last card says how it was made. Claude added it to the v0.9 release page through my logged-in browser, and the link in the report was checked after the upload.
+
+### 18. Work on GitHub
+
+- **What the AI helped with:** issues, labels, milestones, branches, commits and pull requests were made by Claude through my logged-in browser, on my instruction. That is why the committer of the commits is "GitHub" (the web editor) under my account.
+- **Reliance:** major generation.
+- **How I validated it:** I decided what goes in and when. A pull request is merged only with a green check of GitHub Actions.
+
 ## Where things come from
 
 - **Python libraries** (`requirements.txt`): Django, Django REST framework, drf-spectacular, Pillow, WhiteNoise, gunicorn, dj-database-url, psycopg2. All open source (BSD, MIT or LGPL).
-- **Front end from a CDN:** Bootstrap 5.3.3 (MIT) and Leaflet 1.9.4 (BSD-2).
-- **Map and place search:** OpenStreetMap tiles and Nominatim. The map data is under the ODbL, so the map shows "© OpenStreetMap contributors".
-- **Demo photos:** Wikimedia Commons, every author and license is in `docs/demo-data.md`.
+- **Front end from a CDN:** Bootstrap 5.3.3 and Bootstrap Icons (MIT), Leaflet 1.9.4 (BSD-2), Swagger UI (Apache 2.0), the fonts Fraunces and Inter (SIL Open Font License).
+- **Map and place search:** Esri World Street Map tiles, OpenStreetMap tiles as a second layer, and Nominatim. The OpenStreetMap data is under the ODbL, so the map shows "© OpenStreetMap contributors".
+- **Demo photos:** Wikimedia Commons. For the first 9 photos the author and licence are in `docs/demo-data.md`, for all others they are saved with the photo and shown under it on the site.
 - **Django documentation:** `archive/storage.py` follows the "custom storage system" pattern from the Django docs.
 
 ## What I learned from using AI here
@@ -117,4 +169,5 @@ In "how I validated" I check two things: is it correct (verification), and is it
 - The first version is often "correct" but not good enough. The drawn photos were technically fine but looked the same, and the first report text was too formal. I got better results when I said exactly what was wrong.
 - AI can not replace real users. The AI walkthrough found layout problems, but the two real testers found things it missed, for example that "1,5" with a comma breaks the filters. That is why I keep the walkthrough and the real user tests apart.
 - I have to be able to explain everything that is in my repository. Because the AI wrote a lot of it, I need to read it and ask "why" until I understand it, especially for the parts I show in the demo.
-- In the final milestone I want to do more of the checking myself earlier: try every change on my phone before merging, and not only at the end.
+- In the final milestone I wanted to do more of the checking myself earlier. It worked only in part: the checks before the final demo found real problems, but they came after the code freeze, too late to fix them.
+- The most important input in the whole project was not from the AI. It was the feedback in the MVP demo. "What about an object with parts?" changed my data model more than anything else.
